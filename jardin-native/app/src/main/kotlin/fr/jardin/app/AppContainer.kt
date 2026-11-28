@@ -9,8 +9,8 @@ import fr.jardin.core.app.SettingsStore
 import java.io.File
 
 /** Dépendances de l'application (stockage interne), créées à la demande. */
-class AppContainer(context: Context) {
-    private val root: File = context.applicationContext.filesDir
+class AppContainer(private val root: File) {
+    constructor(context: Context) : this(context.applicationContext.filesDir)
     val gardens: GardenRepository by lazy { FileGardenRepository(File(root, "gardens")) }
     val exchange: GardenExchange by lazy { GardenExchange(gardens) }
     val settings: SettingsStore by lazy { FileSettingsStore(File(root, "settings.json")) }
@@ -19,5 +19,8 @@ class AppContainer(context: Context) {
         @Volatile private var instance: AppContainer? = null
         fun get(context: Context): AppContainer =
             instance ?: synchronized(this) { instance ?: AppContainer(context).also { instance = it } }
+
+        /** Point d'injection des tests d'interface (répertoire temporaire) : remplace l'instance partagée ; `null` la réinitialise. */
+        fun install(container: AppContainer?) { synchronized(this) { instance = container } }
     }
 }

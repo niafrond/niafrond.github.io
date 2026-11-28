@@ -20,6 +20,17 @@ android {
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
     // faux positif : `value` est bien affecté dans le producteur (affectation suivie d'un appel)
+    // tests d'interface sur la JVM (Robolectric) : ressources/manifeste disponibles, pas de réseau ni d'appareil
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all { t ->
+                t.maxHeapSize = "2g"
+                // Robolectric télécharge son android-all depuis Maven Central ; même miroir facultatif que settings.gradle.kts
+                System.getenv("MAVEN_CENTRAL_MIRROR")?.let { m -> t.systemProperty("robolectric.dependency.repo.url", m); t.systemProperty("robolectric.dependency.repo.id", "mirror") }
+            }
+        }
+    }
     lint { disable += "ProduceStateDoesNotAssignValue" }
 }
 
@@ -55,4 +66,13 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.9.1")
     implementation("androidx.core:core-ktx:1.13.1")
     debugImplementation("androidx.compose.ui:ui-tooling")
+    // tests d'interface (JVM) : Robolectric + Compose UI Test
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("androidx.test:core-ktx:1.6.1")
+    testImplementation("androidx.test.ext:junit:1.2.1")
+    testImplementation(composeBom)
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("androidx.work:work-testing:2.9.1")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

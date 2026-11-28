@@ -105,6 +105,17 @@ class ModelTest {
         assertEquals("full", g.sun.uniform)
     }
 
+    /** Régression (tests/webhosts) : `context.bedDraft` du web (étape Massifs) survivait mal à l'aller-retour Kotlin -> éditeur web -> Kotlin. */
+    @Test fun bedDraftConserve() {
+        val json = """{"id":"g_x","context":{"bedMode":"auto","bedDraft":{"seed":7,"settings":{"coverage":60},"beds":[],"locked":["a"],"applied":{}}}}"""
+        val g = JardinJson.decodeGarden(json)
+        assertEquals(7, g.context.bedDraft!!.jsonObject["seed"]!!.jsonPrimitive.int)
+        val back = JardinJson.json.parseToJsonElement(JardinJson.encodeGarden(g)).jsonObject["context"]!!.jsonObject
+        assertEquals(listOf("a"), back["bedDraft"]!!.jsonObject["locked"]!!.jsonArray.map { it.jsonPrimitive.content })
+        assertNull(JardinJson.decodeGarden("""{"id":"g_y"}""").context.bedDraft)
+        assertNull(JardinJson.decodeGarden("""{"id":"g_y","context":{"bedDraft":null}}""").context.bedDraft)
+    }
+
     // ---- golden
     private val o = loadGolden("model")
 

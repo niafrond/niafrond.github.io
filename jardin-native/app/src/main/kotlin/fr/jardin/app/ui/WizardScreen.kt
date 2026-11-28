@@ -53,6 +53,7 @@ import fr.jardin.app.web.WebEditorScreen
 @Composable
 fun WizardScreen(gardenId: String, onBack: () -> Unit, onPdf: (String) -> Unit = {}) {
     val app = LocalContext.current.applicationContext as Application
+    val host = fr.jardin.app.LocalHostScreens.current
     val vm: WizardViewModel = viewModel(key = "wizard-$gardenId", factory = WizardViewModel.Factory(app, gardenId))
     val state by vm.state.collectAsState()
     val notFound by vm.notFound.collectAsState()
@@ -79,13 +80,13 @@ fun WizardScreen(gardenId: String, onBack: () -> Unit, onPdf: (String) -> Unit =
     // éditeur web embarqué (« Éditeur avancé ») : plein écran, conservé à la rotation ; au retour, les éditeurs natifs repartent du jardin édité
     var webEditor by rememberSaveable(gardenId) { mutableStateOf(false) }
     if (webEditor && WebEditor.handles(s.stepId)) {
-        WebEditorScreen(
-            s.garden, s.stepId, onChange = vm::update,
-            onStep = { id -> if (WebEditor.handles(id)) vm.goTo(id) },
-            onClose = { to ->
+        host.webEditor(
+            s.garden, s.stepId, vm::update,
+            { to ->
                 webEditor = false; vm.resetEditors()
                 when { to == "advice" -> sub = "advice"; to != null && to in WizardSteps.ids -> vm.goTo(to) }
             },
+            { id -> if (WebEditor.handles(id)) vm.goTo(id) },
         )
         return
     }
@@ -131,12 +132,12 @@ fun WizardScreen(gardenId: String, onBack: () -> Unit, onPdf: (String) -> Unit =
     // étape Rendu par le moteur web (plan-step.js dans une WebView) ; repli sur le rendu Compose si le moteur web échoue
     var renderWebFailed by rememberSaveable(gardenId) { mutableStateOf(false) }
     if (s.stepId == "render" && !render.fullscreen && !renderWebFailed && (sub == null || sub == "review") && (s.garden.status != "validated" || sub == "review")) {
-        fr.jardin.app.web.RenderWebScreen(
+        host.renderWeb(
             s.garden,
-            onValidated = { at -> vm.update { g -> g.copy(status = "validated", plan = g.plan.copy(svg = null, views = null, validatedAt = at ?: java.time.Instant.now().toString())) }; sub = null },
-            onBack = { if (sub == "review") sub = null else vm.goTo("plants") },
-            onPdf = { onPdf(gardenId) }, on3d = { sub = "3d" }, onAdvice = { sub = "advice" },
-            onFallback = { renderWebFailed = true },
+            { at -> vm.update { g -> g.copy(status = "validated", plan = g.plan.copy(svg = null, views = null, validatedAt = at ?: java.time.Instant.now().toString())) }; sub = null },
+            { if (sub == "review") sub = null else vm.goTo("plants") },
+            { onPdf(gardenId) }, { sub = "3d" }, { sub = "advice" },
+            { renderWebFailed = true },
         )
         return
     }
@@ -144,7 +145,7 @@ fun WizardScreen(gardenId: String, onBack: () -> Unit, onPdf: (String) -> Unit =
         "advice" -> { AdviceScreen(s.garden, onChange = vm::update, onBack = { sub = null }, onPdf = { onPdf(gardenId) }); return }
         "shopping" -> { ShoppingScreen(s.garden, onBack = { sub = null }); return }
         "cost" -> { CostScreen(s.garden, onBack = { sub = null }); return }
-        "3d" -> { BackHandler { sub = null }; fr.jardin.app.gl.Garden3DWebScreen(s.garden, onClose = { sub = null }); return }
+        "3d" -> { BackHandler { sub = null }; host.garden3d(s.garden) { sub = null }; return }
     }
 
     // « Précédent » du système : étape précédente, puis accueil depuis la première étape.

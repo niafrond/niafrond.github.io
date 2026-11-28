@@ -29,7 +29,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import fr.jardin.app.AppContainer
-import fr.jardin.app.web.QrCodeView
+import fr.jardin.app.LocalHostScreens
 import fr.jardin.app.web.QrState
 import fr.jardin.core.Garden
 import fr.jardin.core.webedit.QrShare
@@ -79,7 +79,7 @@ fun ShareDialog(garden: Garden, onDismiss: () -> Unit) {
                         Text("2. Le QR code", fontWeight = FontWeight.Bold)
                         if (r.qrFits) {
                             Text("Scannez-le avec l’appareil photo du téléphone.", style = MaterialTheme.typography.bodySmall)
-                            QrCodeView(r.link, Modifier.align(Alignment.CenterHorizontally), size = 260.dp)
+                            LocalHostScreens.current.qr(r.link, Modifier.align(Alignment.CenterHorizontally), 260.dp)
                         } else Text(r.qrMessage ?: "", color = MaterialTheme.colorScheme.error)
                         Text("3. Le fichier", fontWeight = FontWeight.Bold)
                         OutlinedButton({ runCatching { send(exchange.exportJson(garden), "Jardin « ${garden.name} » (jardin-v1)") }.onFailure { msg = "Export impossible : ${it.message}" } },

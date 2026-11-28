@@ -182,6 +182,8 @@ data class GardenContext(
     val roofArea: Double? = null,
     val bedMode: String = "manual",
     val maintenance: String? = null,
+    /** Brouillon des massifs automatiques du web (`context.bedDraft` : graine, réglages, propositions, verrous) : conservé tel quel, sinon l'éditeur web le perd à chaque aller-retour. */
+    val bedDraft: JsonElement? = null,
 )
 
 @Serializable

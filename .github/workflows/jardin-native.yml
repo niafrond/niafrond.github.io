@@ -53,3 +53,28 @@ jobs:
           name: jardin-natif-lint
           path: jardin-native/app/build/reports/lint-results-debug.html
           if-no-files-found: ignore
+
+  webhosts:
+    name: Jardin natif - pages hôtes WebView (Chromium + pont simulé)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install
+      - name: Navigateur et outils PDF
+        run: |
+          npx playwright install --with-deps chromium
+          sudo apt-get install -y --no-install-recommends poppler-utils
+      - name: Tests des pages hôtes (3D, rendu, PDF, éditeur, QR)
+        # un seul worker : WebGL logiciel (SwiftShader) ; ~4 min
+        run: npm run test:webhosts -- --trace off
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: jardin-natif-webhosts-resultats
+          path: jardin-native/tests/webhosts/.results/
+          if-no-files-found: ignore

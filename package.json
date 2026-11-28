@@ -8,6 +8,7 @@
     "release": "semantic-release",
     "test:unit": "NODE_OPTIONS=--experimental-vm-modules jest",
     "test:e2e": "playwright test",
+    "test:webhosts": "playwright test -c jardin-native/tests/webhosts/playwright.config.mjs",
     "test": "npm run test:unit",
     "audio:build": "node match3-quest/tools/audio/render.mjs",
     "precache:build": "node match3-quest/tools/precache-manifest.mjs",
