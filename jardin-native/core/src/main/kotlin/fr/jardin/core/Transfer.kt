@@ -13,7 +13,7 @@ import java.util.zip.InflaterInputStream
 // Transfert d'un jardin entre appareils (PC → téléphone) par lien, QR code ou code collé (port de jardin/transfer.js).
 // Format binaire IDENTIQUE au web : `v2.<longueur base 36>.<base64url(deflate-raw(JSON UTF-8))>` ou `v2u.<longueur>.<base64url(JSON)>`
 // (sans compression) ; les anciens `v1[u].<données>` restent lisibles. Le JSON est `{"format":"jardin-v1","garden":{…}}`.
-// Le générateur de QR (ZXing) est côté application : le noyau n'expose que `QR_MAX_BYTES`.
+// Le générateur de QR est côté application (WebView sur `jardin/qr.js`, voir SPECS.md) : le noyau n'expose que `QR_MAX_BYTES`.
 
 /** Erreur de lecture d'un code de transfert (message en français, affichable tel quel). */
 class TransferException(message: String) : Exception(message)

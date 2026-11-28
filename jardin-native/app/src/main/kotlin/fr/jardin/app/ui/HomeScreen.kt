@@ -56,6 +56,7 @@ fun HomeScreen(onOpen: (String) -> Unit, onPdf: (String) -> Unit = {}) {
     val state by vm.state.collectAsState()
     val snackbar = remember { SnackbarHostState() }
     var toDelete by remember { mutableStateOf<Garden?>(null) }
+    var sharing by remember { mutableStateOf<Garden?>(null) }
     var importing by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.message) {
@@ -89,7 +90,7 @@ fun HomeScreen(onOpen: (String) -> Unit, onPdf: (String) -> Unit = {}) {
             }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
                 items(state.gardens, key = { it.id }) { g ->
-                    GardenCard(g, onOpen = { onOpen(g.id) }, onDuplicate = { vm.duplicate(g.id) }, onDelete = { toDelete = g }, onPdf = { onPdf(g.id) })
+                    GardenCard(g, onOpen = { onOpen(g.id) }, onDuplicate = { vm.duplicate(g.id) }, onDelete = { toDelete = g }, onPdf = { onPdf(g.id) }, onShare = { sharing = g })
                 }
             }
         }
@@ -108,13 +109,14 @@ fun HomeScreen(onOpen: (String) -> Unit, onPdf: (String) -> Unit = {}) {
         )
     }
 
+    sharing?.let { g -> ShareDialog(g, onDismiss = { sharing = null }) }
     if (importing) {
         ImportDialog(onDismiss = { importing = false }, onImport = { text, done -> vm.import(text) { ok, err -> if (ok) importing = false; done(err) } })
     }
 }
 
 @Composable
-private fun GardenCard(g: Garden, onOpen: () -> Unit, onDuplicate: () -> Unit, onDelete: () -> Unit, onPdf: () -> Unit) {
+private fun GardenCard(g: Garden, onOpen: () -> Unit, onDuplicate: () -> Unit, onDelete: () -> Unit, onPdf: () -> Unit, onShare: () -> Unit) {
     Card(
         Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
@@ -132,6 +134,7 @@ private fun GardenCard(g: Garden, onOpen: () -> Unit, onDuplicate: () -> Unit, o
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onPdf) { Text("📄 PDF") }
+                TextButton(onClick = onShare) { Text("🔗 Partager") }
                 TextButton(onClick = onDuplicate) { Text("Dupliquer") }
                 TextButton(onClick = onDelete, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("Supprimer") }
             }

@@ -5,7 +5,14 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import fr.jardin.app.plan.BoundaryController
+import fr.jardin.app.plan.ItemsController
+import fr.jardin.app.plan.ZonesController
 import fr.jardin.core.Garden
+import fr.jardin.core.plan.ContourState
 import fr.jardin.core.app.WizardState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -24,13 +31,26 @@ class WizardViewModel(app: Application, private val gardenId: String) : AndroidV
     val notFound: StateFlow<Boolean> = _notFound
     private val _saveStatus = MutableStateFlow("")
     val saveStatus: StateFlow<String> = _saveStatus
+    /**
+     * Éditeurs de plan natifs (Terrain, Aménagements, Zones) : tenus par le ViewModel et non par la composition, pour que plein écran,
+     * zoom et historique survivent à toute recréation de l'activité (rotation si `configChanges` change, police, langue…).
+     */
+    class Editors(val boundary: BoundaryController, val items: ItemsController, val zones: ZonesController)
+    var editors by mutableStateOf<Editors?>(null); private set
+    private fun buildEditors(g: Garden) = Editors(
+        BoundaryController(ContourState(g.boundary, g.boundaryClosed)) { st -> update { it.copy(boundary = st.points, boundaryClosed = st.isClosed) } },
+        ItemsController({ _state.value?.garden }, ::update),
+        ZonesController({ _state.value?.garden }, ::update),
+    )
+    /** Repart d'éditeurs neufs sur le jardin courant (après l'éditeur web : l'historique natif ne vaut plus). */
+    fun resetEditors() { _state.value?.garden?.let { editors = buildEditors(it) } }
     private var saveJob: Job? = null
     private var dirty = false
 
     init {
         viewModelScope.launch {
             val g = withContext(Dispatchers.IO) { repo.load(gardenId) }
-            if (g == null) _notFound.value = true else _state.value = WizardState(g)
+            if (g == null) _notFound.value = true else { editors = buildEditors(g); _state.value = WizardState(g) }
         }
     }
 

@@ -52,6 +52,20 @@ class PdfGenerationService : Service() {
                 if (pct != lastPct) { lastPct = pct; nm.notify(PdfNotifications.ID_PROGRESS, PdfNotifications.progress(ctx, "PDF de « $name »", pct, label, cancelPi)) }
             }
             report("Préparation…", 0)
+            // 1) moteur web (vrais calques, signets, liens, vues isométriques) dans une WebView hors écran ; 2) repli : générateur Kotlin
+            PdfJob.dir(ctx).listFiles()?.forEach { it.delete() }
+            val webOut = withContext(Dispatchers.IO) { PdfJob.file(ctx, "jardin-web.pdf") }
+            when (val o = PdfWebRunner.run(ctx, garden, opts, webOut, { cancelled.get() }, { pct, label -> report(label, pct) })) {
+                is WebPdfOutcome.Success -> {
+                    val finalFile = PdfJob.file(ctx, fr.jardin.core.web.WebPdf.pdfFileName(o.webName))
+                    if (finalFile != o.file) { finalFile.delete(); o.file.renameTo(finalFile) }
+                    PdfJob.markReady(ctx, name, if (finalFile.isFile) finalFile else o.file)
+                    PdfNotifications.ready(ctx)
+                    return
+                }
+                WebPdfOutcome.Cancelled -> throw PdfCancelled()
+                is WebPdfOutcome.Failed -> report(fr.jardin.core.web.WebPdf.fallbackLabel(o.reason), 0)
+            }
             val photos = if (opts.photos) loadPhotos(garden) else null
             val env = PdfEnv(
                 plans = ScenePlanSource(), photos = photos, isCancelled = { cancelled.get() },

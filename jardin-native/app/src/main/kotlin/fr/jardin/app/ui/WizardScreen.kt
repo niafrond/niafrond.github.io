@@ -47,6 +47,8 @@ import fr.jardin.app.plan.ZonesController
 import fr.jardin.core.app.WizardState
 import fr.jardin.core.plan.ContourState
 import fr.jardin.core.app.WizardSteps
+import fr.jardin.core.webedit.WebEditor
+import fr.jardin.app.web.WebEditorScreen
 
 @Composable
 fun WizardScreen(gardenId: String, onBack: () -> Unit, onPdf: (String) -> Unit = {}) {
@@ -74,11 +76,21 @@ fun WizardScreen(gardenId: String, onBack: () -> Unit, onPdf: (String) -> Unit =
     var gpsOpen by rememberSaveable(gardenId) { mutableStateOf(false) }
     val openSub: (String) -> Unit = { if (it == "pdf") onPdf(gardenId) else sub = it }
 
-    val boundary = remember(gardenId) {
-        BoundaryController(ContourState(s.garden.boundary, s.garden.boundaryClosed)) { st ->
-            vm.update { g -> g.copy(boundary = st.points, boundaryClosed = st.isClosed) }
-        }
+    // éditeur web embarqué (« Éditeur avancé ») : plein écran, conservé à la rotation ; au retour, les éditeurs natifs repartent du jardin édité
+    var webEditor by rememberSaveable(gardenId) { mutableStateOf(false) }
+    if (webEditor && WebEditor.handles(s.stepId)) {
+        WebEditorScreen(
+            s.garden, s.stepId, onChange = vm::update,
+            onStep = { id -> if (WebEditor.handles(id)) vm.goTo(id) },
+            onClose = { to ->
+                webEditor = false; vm.resetEditors()
+                when { to == "advice" -> sub = "advice"; to != null && to in WizardSteps.ids -> vm.goTo(to) }
+            },
+        )
+        return
     }
+    val editors = vm.editors ?: return
+    val boundary = editors.boundary
     // relevé GPS guidé (plein écran) : applique le contour, le nord en haut et la position du jardin
     if (s.stepId == "boundary" && gpsOpen) {
         fr.jardin.app.geo.GpsSurveyScreen(
@@ -99,8 +111,8 @@ fun WizardScreen(gardenId: String, onBack: () -> Unit, onPdf: (String) -> Unit =
         return
     }
     // étapes Aménagements et Zones : même principe (atelier plein écran, barre du bas fixe)
-    val items = remember(gardenId) { ItemsController({ vm.state.value?.garden }, vm::update) }
-    val zonesEd = remember(gardenId) { ZonesController({ vm.state.value?.garden }, vm::update) }
+    val items = editors.items
+    val zonesEd = editors.zones
     if (s.stepId == "items" && items.fullscreen) {
         ItemsWorkshop(items, s.garden)
         return
@@ -114,6 +126,18 @@ fun WizardScreen(gardenId: String, onBack: () -> Unit, onPdf: (String) -> Unit =
     val render = remember(gardenId) { RenderController() }
     if (s.stepId == "render" && render.fullscreen) {
         RenderWorkshop(s.garden, render, onValidated = { g -> vm.update { g }; sub = null }, onModify = { vm.goTo("plants") }, onSoon = openSub, onAdvice = { sub = "advice" })
+        return
+    }
+    // étape Rendu par le moteur web (plan-step.js dans une WebView) ; repli sur le rendu Compose si le moteur web échoue
+    var renderWebFailed by rememberSaveable(gardenId) { mutableStateOf(false) }
+    if (s.stepId == "render" && !render.fullscreen && !renderWebFailed && (sub == null || sub == "review") && (s.garden.status != "validated" || sub == "review")) {
+        fr.jardin.app.web.RenderWebScreen(
+            s.garden,
+            onValidated = { at -> vm.update { g -> g.copy(status = "validated", plan = g.plan.copy(svg = null, views = null, validatedAt = at ?: java.time.Instant.now().toString())) }; sub = null },
+            onBack = { if (sub == "review") sub = null else vm.goTo("plants") },
+            onPdf = { onPdf(gardenId) }, on3d = { sub = "3d" }, onAdvice = { sub = "advice" },
+            onFallback = { renderWebFailed = true },
+        )
         return
     }
     when (sub) {
@@ -152,6 +176,7 @@ fun WizardScreen(gardenId: String, onBack: () -> Unit, onPdf: (String) -> Unit =
                 ) else RenderStep(s.garden, render, onValidated = { g -> vm.update { g }; sub = null }, onModify = { vm.goTo("plants") }, onSoon = openSub, onAdvice = { sub = "advice" })
                 else -> ComingSoonStep(s.step.label)
             }
+            if (WebEditor.handles(s.stepId)) AdvancedEditorButton(s.stepId) { webEditor = true }
         }
     }
 }
@@ -245,4 +270,20 @@ private fun Review3dButton(onClick: () -> Unit) {
 @Composable
 private fun ComingSoonStep(label: String) {
     Notice("Cette étape n’est pas encore disponible.\n« $label » arrive dans une prochaine version de l’application.")
+}
+
+/** Ouvre l'éditeur du web (moteur de `jardin/`) pour les fonctions que l'éditeur natif n'a pas encore (voir SPECS.md, « Éditeur web embarqué »). */
+@Composable
+private fun AdvancedEditorButton(stepId: String, onClick: () -> Unit) {
+    val what = when (stepId) {
+        "boundary" -> "obstacles, ouvertures, tableau des côtés"
+        "sun" -> "pinceau libre de la carte du soleil"
+        "items" -> "aménagements, existant, ouvertures"
+        "zones" -> "motifs de matériaux, suggestions d’ambiance pour nommer une zone"
+        else -> "brouillon des massifs, ambiances, graine"
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        OutlinedButton(onClick = onClick, Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) { Text("🧰 Éditeur avancé") }
+        Text("Éditeur complet du web, dans l’app : $what.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }

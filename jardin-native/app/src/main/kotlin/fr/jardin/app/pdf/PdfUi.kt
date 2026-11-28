@@ -64,8 +64,9 @@ fun PdfExportDialog(gardenId: String, onDismiss: () -> Unit) {
                 chk("Une fiche par zone", null, o.zonePages) { o = o.copy(zonePages = it) }
                 chk("Conseils, calendrier, entretien, arrosage", null, o.advice) { o = o.copy(advice = it) }
                 chk("Listes de courses", null, o.shopping) { o = o.copy(shopping = it) }
-                chk("Plan complet à calques", "Calques nommés ; Android ne sait pas les rendre activables, tout s'affiche", o.layers) { o = o.copy(layers = it) }
+                chk("Plan complet à calques PDF", "Calques activables dans Acrobat, Foxit… (ignorés par beaucoup de lecteurs mobiles)", o.layers) { o = o.copy(layers = it) }
                 chk("Photos des essences", "Photos Wikipédia ; sinon pastilles de couleur (nécessite le réseau, sinon pastilles)", o.photos) { o = o.copy(photos = it) }
+                chk("Vues isométriques", null, o.iso) { o = o.copy(iso = it) }
                 chk("Mode simplifié", "Sans photos ni calques : plus léger, pour un appareil limité", o.simplified) { o = if (it) o.asSimplified() else o.copy(simplified = false, photos = true, layers = true) }
                 Text("Floraison représentée", style = MaterialTheme.typography.titleSmall)
                 val months = listOf("Pleine floraison") + listOf("Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre")

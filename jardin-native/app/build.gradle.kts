@@ -23,21 +23,21 @@ android {
     lint { disable += "ProduceStateDoesNotAssignValue" }
 }
 
-// Vue 3D web : les fichiers de `jardin/` (jamais dupliqués dans git) sont copiés au build dans les assets générés de l'app.
+// Vue 3D web, éditeur web embarqué (editor-host.html) et QR (qr-host.html) : les fichiers de `jardin/` (jamais dupliqués dans git) sont copiés au build dans les assets générés de l'app.
 val jardinWebDir = layout.projectDirectory.dir("../../jardin")
 val generatedAssets = layout.buildDirectory.dir("generated/jardin-web-assets")
-val syncView3dAssets = tasks.register<Sync>("syncView3dAssets") {
-    description = "Copie la vue 3D web (jardin/) dans les assets générés de l'APK"
+val syncWebAssets = tasks.register<Sync>("syncWebAssets") {
+    description = "Copie le moteur web de jardin/ (3D, rendu, PDF) dans les assets générés de l'APK"
     into(generatedAssets)
     from(jardinWebDir) {
-        include("*.js", "ui/**", "data/**", "vendor/three/**")
+        include("*.js", "*.css", "ui/**", "data/**", "vendor/three/**", "vendor/qrcode.js")
         exclude("tests/**", "**/*.md", "sw.js", "ui/*.md")
     }
 }
 android.sourceSets.getByName("main").assets.srcDir(generatedAssets)
 tasks.configureEach {
     // toute tâche qui lit les assets (fusion, lint, vérifications) attend la copie
-    if (name != "syncView3dAssets" && (name.contains("Assets", ignoreCase = true) || name.startsWith("lint"))) dependsOn(syncView3dAssets)
+    if (name != "syncWebAssets" && (name.contains("Assets", ignoreCase = true) || name.startsWith("lint"))) dependsOn(syncWebAssets)
 }
 
 dependencies {

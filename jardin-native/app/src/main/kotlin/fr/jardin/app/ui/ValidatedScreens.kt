@@ -286,6 +286,8 @@ fun GardenHomeScreen(
     val ctx = LocalContext.current
     val exchange = remember { AppContainer.get(ctx.applicationContext).exchange }
     var shareMsg by remember { mutableStateOf("") }
+    var shareOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    if (shareOpen) ShareDialog(g, onDismiss = { shareOpen = false })
     fun send(text: String, subject: String) {
         val i = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text).putExtra(Intent.EXTRA_SUBJECT, subject)
         ctx.startActivity(Intent.createChooser(i, "Partager").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -300,7 +302,7 @@ fun GardenHomeScreen(
         Button(onClick = onCost, Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) { Text("💶 Coût") }
         OutlinedButton(onClick = on3d, Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) { Text("🧊 Vue 3D") }
         OutlinedButton(onClick = onPdf, Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) { Text("📄 PDF du jardin") }
-        OutlinedButton(onClick = { runCatching { send(exchange.exportCode(g), "Jardin « ${g.name} »") }.onFailure { shareMsg = "Partage impossible : ${it.message}" } }, Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) { Text("🔗 Partager le jardin (code)") }
+        OutlinedButton(onClick = { shareOpen = true }, Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) { Text("🔗 Partager le jardin (lien, QR code)") }
         OutlinedButton(onClick = { runCatching { send(exchange.exportJson(g), "Jardin « ${g.name} » (jardin-v1)") }.onFailure { shareMsg = "Export impossible : ${it.message}" } }, Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) { Text("⬇ Exporter le jardin (JSON)") }
         OutlinedButton(onClick = onEdit, Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) { Text("← Modifier le jardin") }
         if (shareMsg.isNotEmpty()) Text(shareMsg, color = MaterialTheme.colorScheme.error)
