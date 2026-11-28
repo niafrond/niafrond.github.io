@@ -106,7 +106,12 @@ abstract class UiTest {
     fun text(t: String, substring: Boolean = false): SemanticsNodeInteraction = rule.onNodeWithText(t, substring = substring)
     fun has(t: String, substring: Boolean = true) = rule.onAllNodesWithText(t, substring = substring).fetchSemanticsNodes().isNotEmpty()
     fun tap(n: SemanticsNodeInteraction) { try { n.performScrollTo() } catch (_: AssertionError) { }; n.performClick(); settle() }
-    fun click(t: String, substring: Boolean = false) = tap(text(t, substring))
+    /** Premier nœud cliquable portant ce texte (les titres et libellés non cliquables homonymes sont ignorés). */
+    fun clickable(t: String, substring: Boolean = false): SemanticsNodeInteraction {
+        val all = rule.onAllNodes(hasText(t, substring = substring) and hasClickAction())
+        return if (all.fetchSemanticsNodes().isNotEmpty()) all[0] else text(t, substring)
+    }
+    fun click(t: String, substring: Boolean = false) = tap(clickable(t, substring))
     fun clickFirst(t: String) = tap(rule.onAllNodesWithText(t)[0])
     /** Attend (en laissant tourner I/O et boucle principale) qu'un texte apparaisse. */
     fun await(t: String, substring: Boolean = true, tries: Int = 40) {
