@@ -28,18 +28,20 @@ object Sensors {
     @SuppressLint("MissingPermission")
     fun gps(ctx: Context): Flow<GpsReading> = callbackFlow {
         val lm = ctx.getSystemService(LocationManager::class.java)
-        if (!lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) { close(IllegalStateException("unavailable")); return@callbackFlow }
+        if (lm == null || !lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) { close(IllegalStateException("unavailable")); return@callbackFlow }
         val l = LocationListener { loc: Location -> trySend(GpsReading(loc.latitude, loc.longitude, if (loc.hasAccuracy()) loc.accuracy.toDouble() else 50.0, loc.time)) }
-        lm.getLastKnownLocation(LocationManager.GPS_PROVIDER)?.let { if (System.currentTimeMillis() - it.time < 10_000) trySend(GpsReading(it.latitude, it.longitude, if (it.hasAccuracy()) it.accuracy.toDouble() else 50.0, it.time)) }
-        lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, l, Looper.getMainLooper())
+        try {
+            lm.getLastKnownLocation(LocationManager.GPS_PROVIDER)?.let { if (System.currentTimeMillis() - it.time < 10_000) trySend(GpsReading(it.latitude, it.longitude, if (it.hasAccuracy()) it.accuracy.toDouble() else 50.0, it.time)) }
+            lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, l, Looper.getMainLooper())
+        } catch (_: SecurityException) { close(IllegalStateException("denied")); return@callbackFlow } // permission retirée en cours de route
         awaitClose { lm.removeUpdates(l) }
     }
 
     /** Cap vrai : rotation vector + déclinaison locale (`Geo.magneticDeclination`) + lissage circulaire (`Geo.HeadingFilter`). */
     fun heading(ctx: Context, lat: Double?, lon: Double?): Flow<HeadingReading> = callbackFlow {
         val sm = ctx.getSystemService(SensorManager::class.java)
-        val sensor = sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
-        if (sensor == null) { close(IllegalStateException("unsupported")); return@callbackFlow }
+        val sensor = sm?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+        if (sm == null || sensor == null) { close(IllegalStateException("unsupported")); return@callbackFlow }
         val filter = if (lat != null && lon != null) Compass.filterFor(lat, lon) else Geo.HeadingFilter(0.0)
         var status = SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM
         val l = object : SensorEventListener {

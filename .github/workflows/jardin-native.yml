@@ -40,3 +40,12 @@ jobs:
         with:
           name: jardin-natif-debug
           path: jardin-native/app/build/outputs/apk/debug/*.apk
+      - name: Lint (debug)
+        working-directory: jardin-native
+        run: gradle :app:lintDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: jardin-natif-lint
+          path: jardin-native/app/build/reports/lint-results-debug.html
+          if-no-files-found: ignore

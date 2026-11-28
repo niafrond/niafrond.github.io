@@ -95,6 +95,8 @@ object PlantPhotos {
                 data = try { parseSummary(fetcher.get(summaryUrl(t)), t) } catch (_: Exception) { null }
                 if (data != null) break
             }
+            // hors-ligne (ou titre introuvable) : une ancienne photo en cache vaut mieux que « pas de photo », et on ne l'écrase pas
+            if (data == null && hit?.data != null) return hit.data
             try { cache.put(plant.id, PhotoCacheEntry(now, data)) } catch (_: Exception) { /* cache indisponible */ }
             data
         } catch (_: Exception) { null }

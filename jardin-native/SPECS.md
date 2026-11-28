@@ -25,16 +25,35 @@ Réécriture complète de l'app web `jardin/` en application Android native. L'a
 - Chaque module Kotlin porte les tests JS correspondants (portés) + au moins un test « golden ».
 - Français partout dans l'interface ; textes identiques à ceux du web pour la parité.
 
-## Parité (suivi)
+## Parité (suivi, état après intégration finale)
 
-| Module web | Noyau Kotlin | État |
+Légende : **fait** = codé et compilé, noyau testé ; **partiel** = présent avec écarts listés ; **manquant** = absent. Rien de l'interface n'a été essayé sur appareil (aucun émulateur dans l'environnement) : « fait » côté `app/` veut dire « compile et relu », pas « vu à l'écran ».
+
+| Fonction du web (`jardin/SPECS.md`) | État | Détail |
 |---|---|---|
-| model, geometry, sun, items, existing, heights, habits, spacing, ponds | `fr.jardin.core` | en cours |
-| catalog + data/plants, climate, ambiances, maintenance | `fr.jardin.core` | en cours |
-| pricing, shopping, advice, watering, transfer, weather (parties pures), geo (parties pures) | `Pricing.kt`, `Shopping.kt`, `Advice.kt`, `Watering.kt`, `Transfer.kt`, `Weather.kt`, `Geo.kt` | porté, golden + tests JS portés |
-| qr | `Transfer.QR_MAX_BYTES` (2000) ; générateur QR = ZXing côté `app/` | constante seule |
-| recommend, massifs | — | à faire |
-| UI (assistant, dessin, rendus, 3D, PDF, notifications) | `app/` | à faire |
+| Noyau : modèle, géométrie, soleil, objets, existant, hauteurs, ports, espacement, mares, catalogue, climat, ambiances, entretien | fait | `core`, golden JS + tests portés |
+| Recommandations, massifs automatiques, prix, courses, conseils, arrosage, météo, géo, transfert/QR (parties pures) | fait | golden JS ; QR : constante seule (générateur à fournir côté app) |
+| Accueil (liste, créer, dupliquer, supprimer, importer lien/code/JSON) | fait | + bouton « PDF » par jardin |
+| Assistant 9 étapes, navigation libre, autosauvegarde | fait | étape et sous-écran conservés à la rotation ; état de dessin (plein écran, zoom, historique) perdu à la rotation |
+| 1 Contexte | fait | |
+| 2 Terrain : tracé au doigt, métré, rectangle, aimantation, historique | fait | |
+| 2 Terrain : relevé GPS guidé | partiel | `GpsSurveyScreen` branché (« Relevé GPS guidé », « Je fais le tour au GPS »), annulable ; jamais essayé sur le terrain |
+| 2 Terrain : boussole « Orienter le plan » | partiel | `CompassOrientDialog` branché ; non essayé sur appareil |
+| 2 Terrain : obstacles du contour, ouvertures sur le plan | manquant | |
+| 3 Zones souhaitées, 4 Soleil (carte, estimation) | fait / partiel | pas de pinceau libre sur la carte du soleil |
+| 5 Aménagements (mobilier, murs, clôtures, portes, existant) | fait | |
+| 6 Zones (tracé, poignées, rotation, cotes) | fait / partiel | pas de suggestions d'ambiance pour nommer une zone ni de motifs de matériaux |
+| 7 Massifs (auto / manuel) | partiel | brouillon des massifs gardé en mémoire |
+| 8 Essences, photos Wikipédia, « Surprends-moi », entretien, mares, espacements | fait | photos : cache disque, ancienne photo conservée hors-ligne |
+| Aperçu plan et 3D dans l'étape Essences | partiel | bouton « Revoir le rendu 3D et les zones » (3D plein écran) ; pas d'aperçu intégré à la page |
+| 9 Rendu 2D (plan / illustré, isométriques, élévations, calques, saison, jeunes plants) | partiel | pas de motifs ni dégradés, toit plat en isométrique |
+| Validation, accueil du jardin validé, Conseils, Courses, Coût | fait | |
+| Vue 3D temps réel (saisons, heure, pousse, noms, fiche photo) | partiel | accessible depuis Rendu, accueil du jardin validé, Essences, Zones ; rendu GPU jamais vu ; pas de textures, neige, particules |
+| PDF en arrière-plan + notification « le PDF est prêt » | partiel | options (format, niveaux, fiches, conseils, courses, calques, photos, mois, mode simplifié) ; atteignable depuis Rendu, Conseils, accueil du jardin validé, accueil ; pas de vrais calques/signets/liens internes (limite d'`android.graphics.pdf`) ; pas de vues isométriques dans le PDF |
+| Notifications d'arrosage (météo, gel, chaleur, Fait / Reporter / Il a plu) | partiel | codé, non vérifié (Doze, alarmes exactes, Android 14/15) |
+| Partage (code, lien, JSON), import par lien profond | fait / partiel | filtres https non vérifiés ; pas de QR affiché |
+| Hors-ligne | partiel | jardins, catalogue, calculs : oui ; photos : cache disque, sinon pastilles ; météo : cache |
+| Tests instrumentés / de gestes | manquant | seuls JUnit (noyau) et la compilation/lint le sont |
 
 ## Notes de portage — prix, courses, conseils, arrosage, transfert, météo, géo
 
@@ -104,3 +123,11 @@ Réécriture complète de l'app web `jardin/` en application Android native. L'a
 - **Écarts assumés** : pas de textures procédurales (couleurs unies, nom de texture indicatif), pas de neige ni de particules, parties de plantes simplifiées en faible nombre de polygones (`partMesh`, ombrage à plat), sélection d'une plante par cylindre vertical du groupe (pas par rayon sur chaque instance), structures testées par invariants (pas de golden JS : three.js non rejouable en Node), écrêtage de la lumière simplifié. Les tests JS `gl-worker.test.js` / `render-gl*.test.js` (parties pures) sont couverts par les goldens du placement/instanciation.
 - **App** (`app/.../gl/`) : `GardenRenderer` (OpenGL ES 3.0 : ciel dégradé, sol/zones/structures en un tampon statique, plantes instanciées par partie, éclairage directionnel + ombre portée par carte de profondeur PCF 3x3, éclairage double face), `GardenGLView` (1 doigt tourner, 2 doigts zoom/déplacement, toucher bref = sélection), `Garden3DScreen(garden, onClose)` (curseurs saison / heure / pousse, noms projetés regroupés, désencombrés et masqués si occultés, fiche détail avec photo `PhotoRepo`, mise en surbrillance de l'essence). Le branchement dans la navigation reste à faire (fonction exposée seulement).
 - **Non vérifié** : le rendu GPU n'a jamais été vu (pas d'émulateur) ; seuls le noyau (JUnit, 0 échec) et la compilation `:app:assembleDebug` le sont. Orientation des faces, ombres et performances sur appareil à valider.
+
+## Intégration finale (câblage, cohérence, parcours)
+
+- **Câblage** : `WizardScreen(gardenId, onBack, onPdf)` ; `JardinApp` passe `onPdf = nav.navigate(pdfExportRoute(id))` (écran `PdfExportDialog` : format, niveaux, fiches, conseils, courses, calques, photos, mois, mode simplifié ; lance `PdfGenerationService`, message « Vous pouvez quitter l'app : une notification vous préviendra »). « Vue 3D » ouvre `Garden3DScreen` (retour système = fermeture) depuis l'étape Rendu, l'accueil du jardin validé et, via « Revoir le rendu 3D et les zones », depuis les étapes Zones et Essences. `SoonScreen` supprimé. Sous-écran courant (`sub`) et relevé GPS en `rememberSaveable` : un retour du PDF ou une rotation ne ramène plus à l'accueil de l'étape. Onglet, mois et cases cochées de Conseils / Courses en `rememberSaveable`.
+- **Terrain** : « Relevé GPS guidé » (page et atelier plein écran, et « Je fais le tour au GPS » quand le plan est vide) -> `GpsSurveyScreen` -> `GpsSurvey.applyToGarden` + `BoundaryController.load` (annulable, recadré, sauvegardé). Dialogue « Orienter le plan » : « Orienter avec la boussole » -> `CompassOrientDialog` (déclinaison à partir de la position du jardin).
+- **Corrections de cohérence** : photos — un échec réseau n'écrase plus une photo déjà en cache (noyau `PlantPhotos.getPlantPhoto`, testé) et l'échec n'est plus mémorisé pour la durée du processus (`PhotoRepo`) ; le PDF relit les images sur le disque avant le réseau (photos disponibles hors-ligne) ; `Sensors` ne plante plus si la permission de position est retirée en cours de route ou si le service système est absent.
+- **Tests de parcours** (`core/.../JourneyTest.kt`) : jardin complet par code (contexte, contour ouvert puis fermé, aménagements, zones, plantes par `Recommend.suggestForGarden`, validation, conseils, courses, coût, arrosage, notifications, rendus 2D / 9 vues, scène 3D, PDF complet et simplifié, encodage/décodage du transfert), massifs automatiques, jardins dégénérés (vide, sans contour, zone sans forme, essence inconnue, contour plat) et bornes de la scène 3D finies.
+- **CI** : le job APK lance aussi `gradle :app:lintDebug` (passe en local ; la règle `ProduceStateDoesNotAssignValue`, faux positif, est désactivée dans `app/build.gradle.kts`) et publie l'APK puis le rapport de lint.

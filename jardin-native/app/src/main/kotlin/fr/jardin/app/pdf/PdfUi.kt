@@ -39,7 +39,7 @@ object PdfActions {
 fun PdfExportDialog(gardenId: String, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     var o by remember { mutableStateOf(PdfOptions()) }
-    fun launch() { PdfGenerationService.start(ctx, gardenId, o); Toast.makeText(ctx, "Création du PDF lancée : une notification vous préviendra.", Toast.LENGTH_LONG).show(); onDismiss() }
+    fun launch() { PdfGenerationService.start(ctx, gardenId, o); Toast.makeText(ctx, "Création du PDF lancée. Vous pouvez quitter l'app : une notification vous préviendra.", Toast.LENGTH_LONG).show(); onDismiss() }
     val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { launch() } // lancé même si refusé : le bandeau reste visible
     @Composable fun chk(label: String, hint: String? = null, v: Boolean, set: (Boolean) -> Unit) {
         Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -65,7 +65,8 @@ fun PdfExportDialog(gardenId: String, onDismiss: () -> Unit) {
                 chk("Conseils, calendrier, entretien, arrosage", null, o.advice) { o = o.copy(advice = it) }
                 chk("Listes de courses", null, o.shopping) { o = o.copy(shopping = it) }
                 chk("Plan complet à calques", "Calques nommés ; Android ne sait pas les rendre activables, tout s'affiche", o.layers) { o = o.copy(layers = it) }
-                chk("Photos des essences", "Photos Wikipédia ; sinon pastilles de couleur", o.photos) { o = o.copy(photos = it) }
+                chk("Photos des essences", "Photos Wikipédia ; sinon pastilles de couleur (nécessite le réseau, sinon pastilles)", o.photos) { o = o.copy(photos = it) }
+                chk("Mode simplifié", "Sans photos ni calques : plus léger, pour un appareil limité", o.simplified) { o = if (it) o.asSimplified() else o.copy(simplified = false, photos = true, layers = true) }
                 Text("Floraison représentée", style = MaterialTheme.typography.titleSmall)
                 val months = listOf("Pleine floraison") + listOf("Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre")
                 var open by remember { mutableStateOf(false) }

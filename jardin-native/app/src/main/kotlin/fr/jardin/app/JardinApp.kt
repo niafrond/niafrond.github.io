@@ -45,18 +45,20 @@ fun JardinApp() {
         NavHost(navController = nav, startDestination = ROUTE_HOME) {
             composable(ROUTE_HOME) {
                 Box {
-                    HomeScreen(onOpen = { id -> nav.navigate("garden/$id") })
+                    HomeScreen(onOpen = { id -> nav.navigate("garden/$id") }, onPdf = { id -> nav.navigate(pdfExportRoute(id)) })
                     TextButton(onClick = { nav.navigate(ROUTE_NOTIF_SETTINGS) }, modifier = Modifier.align(Alignment.BottomStart).navigationBarsPadding()) { Text("🔔 Notifications") }
                 }
             }
             composable(ROUTE_PDF) { fr.jardin.app.pdf.PdfDownloadScreen(onBack = { nav.popBackStack() }) }
             composable(ROUTE_NOTIF_SETTINGS) { fr.jardin.app.notif.NotificationSettingsScreen(onBack = { nav.popBackStack() }) }
             composable(ROUTE_PDF_EXPORT, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
-                fr.jardin.app.pdf.PdfExportDialog(gardenId = entry.arguments?.getString("id") ?: "", onDismiss = { nav.popBackStack() })
+                Box(Modifier.fillMaxSize()) {
+                    fr.jardin.app.pdf.PdfExportDialog(gardenId = entry.arguments?.getString("id") ?: "", onDismiss = { nav.popBackStack() })
+                }
             }
             composable(ROUTE_GARDEN, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
                 val id = entry.arguments?.getString("id") ?: ""
-                WizardScreen(gardenId = id, onBack = { nav.popBackStack() })
+                WizardScreen(gardenId = id, onBack = { nav.popBackStack() }, onPdf = { gid -> nav.navigate(pdfExportRoute(gid)) })
             }
         }
         // lien profond jardin://import/<code> ou lien du site : aperçu puis import

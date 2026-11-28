@@ -30,6 +30,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,7 +49,7 @@ import fr.jardin.core.plan.ContourState
 import fr.jardin.core.app.WizardSteps
 
 @Composable
-fun WizardScreen(gardenId: String, onBack: () -> Unit) {
+fun WizardScreen(gardenId: String, onBack: () -> Unit, onPdf: (String) -> Unit = {}) {
     val app = LocalContext.current.applicationContext as Application
     val vm: WizardViewModel = viewModel(key = "wizard-$gardenId", factory = WizardViewModel.Factory(app, gardenId))
     val state by vm.state.collectAsState()
@@ -68,14 +69,33 @@ fun WizardScreen(gardenId: String, onBack: () -> Unit) {
         return
     }
 
+    // sous-écrans (conseils, courses, coût, 3D, rendu) et relevé GPS : conservés à la rotation et au retour du PDF
+    var sub by rememberSaveable(gardenId) { mutableStateOf<String?>(null) }
+    var gpsOpen by rememberSaveable(gardenId) { mutableStateOf(false) }
+    val openSub: (String) -> Unit = { if (it == "pdf") onPdf(gardenId) else sub = it }
+
     val boundary = remember(gardenId) {
         BoundaryController(ContourState(s.garden.boundary, s.garden.boundaryClosed)) { st ->
             vm.update { g -> g.copy(boundary = st.points, boundaryClosed = st.isClosed) }
         }
     }
+    // relevé GPS guidé (plein écran) : applique le contour, le nord en haut et la position du jardin
+    if (s.stepId == "boundary" && gpsOpen) {
+        fr.jardin.app.geo.GpsSurveyScreen(
+            gardenId = gardenId,
+            onResult = { c ->
+                vm.update { g -> fr.jardin.core.geo.GpsSurvey.applyToGarden(g, c) }
+                boundary.load(ContourState(c.points, c.closed))
+                gpsOpen = false
+            },
+            onCancel = { gpsOpen = false },
+            onManual = { gpsOpen = false },
+        )
+        return
+    }
     // atelier plein écran de l'étape Terrain : le plan prend tout l'écran, barre du bas fixe
     if (s.stepId == "boundary" && boundary.fullscreen) {
-        BoundaryWorkshop(s.garden, boundary, onChange = vm::update)
+        BoundaryWorkshop(s.garden, boundary, onChange = vm::update, onGps = { gpsOpen = true })
         return
     }
     // étapes Aménagements et Zones : même principe (atelier plein écran, barre du bas fixe)
@@ -92,16 +112,15 @@ fun WizardScreen(gardenId: String, onBack: () -> Unit) {
 
     // étape Rendu : atelier plein écran, écrans après validation (conseils, courses, coût) et écrans « bientôt »
     val render = remember(gardenId) { RenderController() }
-    var sub by remember(gardenId) { mutableStateOf<String?>(null) }
     if (s.stepId == "render" && render.fullscreen) {
-        RenderWorkshop(s.garden, render, onValidated = { g -> vm.update { g }; sub = null }, onModify = { vm.goTo("plants") }, onSoon = { sub = it }, onAdvice = { sub = "advice" })
+        RenderWorkshop(s.garden, render, onValidated = { g -> vm.update { g }; sub = null }, onModify = { vm.goTo("plants") }, onSoon = openSub, onAdvice = { sub = "advice" })
         return
     }
     when (sub) {
-        "advice" -> { AdviceScreen(s.garden, onChange = vm::update, onBack = { sub = null }, onPdf = { sub = "pdf" }); return }
+        "advice" -> { AdviceScreen(s.garden, onChange = vm::update, onBack = { sub = null }, onPdf = { onPdf(gardenId) }); return }
         "shopping" -> { ShoppingScreen(s.garden, onBack = { sub = null }); return }
         "cost" -> { CostScreen(s.garden, onBack = { sub = null }); return }
-        "3d", "pdf" -> { SoonScreen(sub!!, onBack = { sub = null }); return }
+        "3d" -> { BackHandler { sub = null }; fr.jardin.app.gl.Garden3DScreen(s.garden, onClose = { sub = null }); return }
     }
 
     // « Précédent » du système : étape précédente, puis accueil depuis la première étape.
@@ -120,17 +139,17 @@ fun WizardScreen(gardenId: String, onBack: () -> Unit) {
             s.notes.forEach { Notice(it.message, warn = true) }
             when (s.stepId) {
                 "context" -> ContextStep(s.garden, onChange = vm::update)
-                "boundary" -> BoundaryStep(s.garden, boundary, onChange = vm::update)
+                "boundary" -> BoundaryStep(s.garden, boundary, onChange = vm::update, onGps = { gpsOpen = true })
                 "items" -> ItemsStep(items, s.garden)
-                "zones" -> ZonesStep(zonesEd, s.garden)
+                "zones" -> { ZonesStep(zonesEd, s.garden); Review3dButton { sub = "3d" } }
                 "wished" -> WishedStepScreen(s.garden, onChange = vm::update)
                 "sun" -> SunStepScreen(s.garden, onChange = vm::update)
                 "beds" -> BedsStepScreen(s.garden, onChange = vm::update, goTo = vm::goTo)
-                "plants" -> PlantsStepScreen(s.garden, onChange = vm::update, goTo = vm::goTo)
+                "plants" -> { PlantsStepScreen(s.garden, onChange = vm::update, goTo = vm::goTo); Review3dButton { sub = "3d" } }
                 "render" -> if (s.garden.status == "validated" && sub != "review") GardenHomeScreen(
                     s.garden, onReview = { sub = "review" }, onAdvice = { sub = "advice" }, onShopping = { sub = "shopping" }, onCost = { sub = "cost" },
-                    onPdf = { sub = "pdf" }, on3d = { sub = "3d" }, onEdit = { vm.goTo("plants") },
-                ) else RenderStep(s.garden, render, onValidated = { g -> vm.update { g }; sub = null }, onModify = { vm.goTo("plants") }, onSoon = { sub = it }, onAdvice = { sub = "advice" })
+                    onPdf = { onPdf(gardenId) }, on3d = { sub = "3d" }, onEdit = { vm.goTo("plants") },
+                ) else RenderStep(s.garden, render, onValidated = { g -> vm.update { g }; sub = null }, onModify = { vm.goTo("plants") }, onSoon = openSub, onAdvice = { sub = "advice" })
                 else -> ComingSoonStep(s.step.label)
             }
         }
@@ -216,6 +235,11 @@ private fun WizardNav(s: WizardState, onPrevious: () -> Unit, onNext: () -> Unit
             } else Box(Modifier.weight(1f))
         }
     }
+}
+
+@Composable
+private fun Review3dButton(onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick, Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) { Text("🧊 Revoir le rendu 3D et les zones") }
 }
 
 @Composable

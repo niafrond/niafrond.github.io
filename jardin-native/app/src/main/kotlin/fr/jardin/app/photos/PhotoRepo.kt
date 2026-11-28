@@ -59,29 +59,33 @@ class PhotoRepo private constructor(ctx: Context) {
     suspend fun photo(plant: Plant): PlantPhoto? {
         memory[plant.id]?.let { return it.photo }
         val r = withContext(Dispatchers.IO) { gate.withPermit { PlantPhotos.getPlantPhoto(plant, HttpFetcher, cache) } }
-        memory[plant.id] = Optional(r)
+        if (r != null) memory[plant.id] = Optional(r) // un échec (hors-ligne) n'est pas mémorisé : on réessaiera au retour du réseau
         return r
+    }
+
+    /** Octets d'une image : lus sur disque s'ils y sont (accès hors-ligne), sinon téléchargés puis écrits sur disque. */
+    suspend fun imageBytes(url: String): ByteArray? = withContext(Dispatchers.IO) {
+        try {
+            val f = File(dir, "img-${sha1(url)}")
+            if (f.exists() && f.length() > 0) return@withContext f.readBytes()
+            val data = gate.withPermit { HttpFetcher.bytes(url, "image/*") }
+            if (data != null) try { f.writeBytes(data) } catch (_: Exception) { }
+            data
+        } catch (_: Exception) { null }
     }
 
     /** Image décodée (réduite à `maxSide` px), téléchargée une seule fois puis lue sur disque. */
     suspend fun image(url: String, maxSide: Int = 640): ImageBitmap? {
         val key = sha1(url) + "-$maxSide"
         images[key]?.let { return it }
-        val bmp = withContext(Dispatchers.IO) {
+        val data = imageBytes(url)
+        val bmp = if (data == null) null else withContext(Dispatchers.IO) {
             try {
-                val f = File(dir, "img-${sha1(url)}")
-                var data: ByteArray? = if (f.exists() && f.length() > 0) f.readBytes() else null
-                if (data == null) {
-                    data = gate.withPermit { HttpFetcher.bytes(url, "image/*") }
-                    if (data != null) try { f.writeBytes(data) } catch (_: Exception) { }
-                }
-                if (data == null) null else {
-                    val b = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                    BitmapFactory.decodeByteArray(data, 0, data.size, b)
-                    var sample = 1
-                    while (maxOf(b.outWidth, b.outHeight) / (sample * 2) >= maxSide) sample *= 2
-                    BitmapFactory.decodeByteArray(data, 0, data.size, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
-                }
+                val b = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(data, 0, data.size, b)
+                var sample = 1
+                while (maxOf(b.outWidth, b.outHeight) / (sample * 2) >= maxSide) sample *= 2
+                BitmapFactory.decodeByteArray(data, 0, data.size, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
             } catch (_: Exception) { null }
         }
         if (bmp != null) images[key] = bmp

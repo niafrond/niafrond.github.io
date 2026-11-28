@@ -58,6 +58,18 @@ class PlantPhotosTest {
         assertEquals(2, calls.size)
     }
 
+    @Test fun horsLigneConserveLAnciennePhoto() {
+        val cache = MemoryPhotoCache()
+        val online = PhotoFetcher { u -> if (u.endsWith("/Lavande")) ok else null }
+        val p = PlantPhotos.getPlantPhoto(lav, online, cache, now = 10L)
+        assertNotNull(p)
+        // cache périmé + réseau coupé : on garde la photo et on n'écrase pas l'entrée
+        val later = 10L + PHOTO_OK_TTL_MS + 5
+        assertEquals(p, PlantPhotos.getPlantPhoto(lav, { null }, cache, now = later))
+        assertEquals(p, cache.get(lav.id)?.data)
+        assertEquals(10L, cache.get(lav.id)?.t)
+    }
+
     @Test fun echecMemoriseUnJourPuisReessaie() {
         var n = 0
         val cache = MemoryPhotoCache()

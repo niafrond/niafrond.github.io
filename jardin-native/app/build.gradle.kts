@@ -19,6 +19,8 @@ android {
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
+    // faux positif : `value` est bien affecté dans le producteur (affectation suivie d'un appel)
+    lint { disable += "ProduceStateDoesNotAssignValue" }
 }
 
 dependencies {

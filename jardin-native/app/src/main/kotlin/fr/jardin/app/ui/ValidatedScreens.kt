@@ -28,6 +28,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -93,8 +95,8 @@ private fun CardBlock(title: String, content: @Composable () -> Unit) {
 @Composable
 fun AdviceScreen(g: Garden, onChange: ((Garden) -> Garden) -> Unit, onBack: () -> Unit, onPdf: () -> Unit) {
     val now = remember { LocalDate.now() }
-    var tab by remember { mutableStateOf("plant") }
-    var month by remember { mutableStateOf(now.monthValue) }
+    var tab by rememberSaveable { mutableStateOf("plant") }
+    var month by rememberSaveable { mutableStateOf(now.monthValue) }
     val advice = remember(g.zones, g.existing, g.context) { Advice.buildAdvice(g) }
     val cal = remember(g.zones) { Advice.calendar(g) }
     fun key(m: Int, t: Advice.CalendarTask) = "${now.year}-${m.toString().padStart(2, '0')}:${t.kind}:${t.zoneId}:${t.plantId ?: ""}"
@@ -227,7 +229,7 @@ fun ShoppingScreen(g: Garden, onBack: () -> Unit) {
     val periods = remember(g) { Shopping.shoppingByPeriod(g, lookup) }
     val supplies = remember(g) { Shopping.suppliesList(g, lookup) }
     val items = remember(g) { Shopping.itemsToBuy(g) }
-    var checked by remember { mutableStateOf(setOf<String>()) }
+    var checked by rememberSaveable(stateSaver = listSaver<Set<String>, String>(save = { it.toList() }, restore = { it.toSet() })) { mutableStateOf(setOf<String>()) }
     SubScaffold("Liste de courses — ${g.name.ifEmpty { "Mon jardin" }}", onBack) {
         Text(Shopping.SHOPPING_NOTE, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (periods.isEmpty()) Text("Aucune essence choisie pour le moment.", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -273,15 +275,6 @@ fun CostScreen(g: Garden, onBack: () -> Unit) {
             }
         }
         if (items.lines.isNotEmpty()) CardBlock("Aménagements — ${Pricing.formatEuro(items.total)}") { items.lines.forEach { Text("• ${it.label} : ${Pricing.formatEuro(it.price)}") } }
-    }
-}
-
-/** Écran « bientôt » : emplacement des fonctions branchées par ailleurs (vue 3D temps réel, PDF). */
-@Composable
-fun SoonScreen(what: String, onBack: () -> Unit) {
-    val title = if (what == "3d") "Vue 3D" else "PDF du jardin"
-    SubScaffold(title, onBack) {
-        Notice("Cet écran arrive bientôt.\n« $title » sera disponible dans une prochaine version de l’application.")
     }
 }
 

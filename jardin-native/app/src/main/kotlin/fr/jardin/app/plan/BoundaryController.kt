@@ -74,6 +74,15 @@ class BoundaryController(initial: ContourState, private val commit: (ContourStat
     fun undo() { history.undo(state)?.let { (s, h) -> history = h; sel = null; selSide = null; closePrompt = null; set(s) } }
     fun redo() { history.redo(state)?.let { (s, h) -> history = h; sel = null; selSide = null; closePrompt = null; set(s) } }
 
+    /** Remplace tout le contour (relevé GPS) : annulable, cadré, sauvegardé. */
+    fun load(next: ContourState) {
+        if (next == state) return
+        history = history.record(state)
+        sel = null; selSide = null; closePrompt = null; pop = null
+        set(next)
+        fitView()
+    }
+
     fun toggleFullscreen() { fullscreen = !fullscreen; needsFit = true }
     fun cycleGrid() { gridIdx = (gridIdx + 1) % GRIDS.size }
     fun toggleOrtho() { ortho = !ortho }

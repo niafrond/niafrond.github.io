@@ -50,7 +50,7 @@ private class HomeFactory(private val app: Application) : ViewModelProvider.Fact
 }
 
 @Composable
-fun HomeScreen(onOpen: (String) -> Unit) {
+fun HomeScreen(onOpen: (String) -> Unit, onPdf: (String) -> Unit = {}) {
     val app = LocalContext.current.applicationContext as Application
     val vm: HomeViewModel = viewModel(factory = HomeFactory(app))
     val state by vm.state.collectAsState()
@@ -89,7 +89,7 @@ fun HomeScreen(onOpen: (String) -> Unit) {
             }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
                 items(state.gardens, key = { it.id }) { g ->
-                    GardenCard(g, onOpen = { onOpen(g.id) }, onDuplicate = { vm.duplicate(g.id) }, onDelete = { toDelete = g })
+                    GardenCard(g, onOpen = { onOpen(g.id) }, onDuplicate = { vm.duplicate(g.id) }, onDelete = { toDelete = g }, onPdf = { onPdf(g.id) })
                 }
             }
         }
@@ -114,7 +114,7 @@ fun HomeScreen(onOpen: (String) -> Unit) {
 }
 
 @Composable
-private fun GardenCard(g: Garden, onOpen: () -> Unit, onDuplicate: () -> Unit, onDelete: () -> Unit) {
+private fun GardenCard(g: Garden, onOpen: () -> Unit, onDuplicate: () -> Unit, onDelete: () -> Unit, onPdf: () -> Unit) {
     Card(
         Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
@@ -131,6 +131,7 @@ private fun GardenCard(g: Garden, onOpen: () -> Unit, onDuplicate: () -> Unit, o
                 }
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onPdf) { Text("📄 PDF") }
                 TextButton(onClick = onDuplicate) { Text("Dupliquer") }
                 TextButton(onClick = onDelete, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("Supprimer") }
             }

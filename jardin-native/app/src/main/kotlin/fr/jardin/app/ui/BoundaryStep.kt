@@ -109,7 +109,7 @@ private fun MessageLine(c: BoundaryController, modifier: Modifier = Modifier, ma
 
 /** Démarrage guidé (plan vide) et assistant de fermeture. */
 @Composable
-private fun Panels(c: BoundaryController, modifier: Modifier = Modifier) {
+private fun Panels(c: BoundaryController, modifier: Modifier = Modifier, onGps: (() -> Unit)? = null) {
     val gap = c.closePrompt
     if (c.state.n == 0) {
         Notice("Comment voulez-vous commencer ?", modifier = modifier)
@@ -117,6 +117,7 @@ private fun Panels(c: BoundaryController, modifier: Modifier = Modifier) {
             Button(c::askRect, Modifier.weight(1f).heightIn(min = 44.dp), shape = RoundedCornerShape(12.dp)) { Text("▭ Je connais les dimensions") }
             OutlinedButton({ c.hint("Touchez le plan pour poser chaque angle du terrain.") }, Modifier.weight(1f).heightIn(min = 44.dp), shape = RoundedCornerShape(12.dp)) { Text("✏️ Je dessine au doigt") }
         }
+        if (onGps != null) OutlinedButton(onGps, modifier.fillMaxWidth().heightIn(min = 44.dp), shape = RoundedCornerShape(12.dp)) { Text("📡 Je fais le tour au GPS") }
     }
     if (gap != null) {
         Notice("Écart de fermeture : ${LengthInput.frLen(gap)}. Le dernier point doit-il se confondre avec le premier ? Dans ce cas l'écart est réparti sur les côtés.", warn = true, modifier = modifier)
@@ -152,10 +153,10 @@ private fun BoundaryPlan(c: BoundaryController, garden: Garden, modifier: Modifi
 /** Étape « Terrain » dans la page de l'assistant : plan de hauteur bornée (la page défile toujours jusqu'aux boutons du bas). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun BoundaryStep(garden: Garden, c: BoundaryController, onChange: ((Garden) -> Garden) -> Unit) {
+fun BoundaryStep(garden: Garden, c: BoundaryController, onChange: ((Garden) -> Garden) -> Unit, onGps: () -> Unit = {}) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         InfoLine(c)
-        Panels(c)
+        Panels(c, onGps = onGps)
         Box(Modifier.fillMaxWidth().height(380.dp)) {
             BoundaryPlan(c, garden, Modifier.fillMaxSize())
             Column(Modifier.align(Alignment.BottomEnd).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -164,6 +165,7 @@ fun BoundaryStep(garden: Garden, c: BoundaryController, onChange: ((Garden) -> G
         }
         MessageLine(c)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { ToolButtons(c) }
+        OutlinedButton(onGps, Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(12.dp)) { Text("📡 Relevé GPS guidé") }
         Button(c::toggleFullscreen, Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(12.dp)) { Text("⤢ Plan en plein écran") }
     }
     BoundaryDialogs(garden, c, onChange)
@@ -174,7 +176,7 @@ fun BoundaryStep(garden: Garden, c: BoundaryController, onChange: ((Garden) -> G
  * barre du bas FIXE (Annuler, Rétablir, Fermer la forme, OK) hors du plan : rien ne peut empêcher de l'atteindre.
  */
 @Composable
-fun BoundaryWorkshop(garden: Garden, c: BoundaryController, onChange: ((Garden) -> Garden) -> Unit) {
+fun BoundaryWorkshop(garden: Garden, c: BoundaryController, onChange: ((Garden) -> Garden) -> Unit, onGps: () -> Unit = {}) {
     BackHandler { c.toggleFullscreen() }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -185,7 +187,7 @@ fun BoundaryWorkshop(garden: Garden, c: BoundaryController, onChange: ((Garden) 
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) { ToolButtons(c, withZoom = true) }
             Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Panels(c)
+                Panels(c, onGps = onGps)
             }
         }
         Surface(color = MaterialTheme.colorScheme.background, tonalElevation = 3.dp) {
@@ -341,6 +343,7 @@ private fun NorthDialog(garden: Garden, onDismiss: () -> Unit, onApply: (Int) ->
     val start = NorthIndicator.normAngle(ctx.northAngle) ?: 0
     var text by remember { mutableStateOf(start.toString()) }
     var error by remember { mutableStateOf(false) }
+    var compass by remember { mutableStateOf(false) }
     val draft = LengthInput.parseNum(text)?.let { NorthIndicator.normAngle(it) }
     fun commit() {
         val a = LengthInput.parseNum(text)?.let { NorthIndicator.normAngle(it) }
@@ -369,6 +372,7 @@ private fun NorthDialog(garden: Garden, onDismiss: () -> Unit, onApply: (Int) ->
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { commit() }), modifier = Modifier.fillMaxWidth(),
                 )
+                OutlinedButton({ compass = true }, Modifier.fillMaxWidth().heightIn(min = 44.dp)) { Text("🧭 Orienter avec la boussole") }
                 if (error) Text("Saisissez un angle entre 0 et 359 degrés.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 Text(
                     "Degrés, de 0 à 359, dans le sens des aiguilles d'une montre : 0 = nord en haut, 90 = nord à droite.",
@@ -378,5 +382,10 @@ private fun NorthDialog(garden: Garden, onDismiss: () -> Unit, onApply: (Int) ->
         },
         confirmButton = { Button(::commit, Modifier.heightIn(min = 44.dp)) { Text("Valider") } },
         dismissButton = { TextButton(onDismiss, Modifier.heightIn(min = 44.dp)) { Text("Annuler") } },
+    )
+    if (compass) fr.jardin.app.geo.CompassOrientDialog(
+        lat = ctx.location?.lat, lon = ctx.location?.lon,
+        onApply = { a -> compass = false; onApply(((a % 360) + 360) % 360); onDismiss() },
+        onDismiss = { compass = false },
     )
 }

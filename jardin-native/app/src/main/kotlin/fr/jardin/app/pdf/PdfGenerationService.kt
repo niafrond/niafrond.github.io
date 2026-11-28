@@ -87,7 +87,7 @@ class PdfGenerationService : Service() {
                     val plant = fr.jardin.core.Catalog.getPlant(id) ?: return@async
                     if (cancelled.get()) return@async
                     val ph = withTimeoutOrNull(12000) { repo.photo(plant) } ?: return@async
-                    val bytes = fr.jardin.app.photos.HttpFetcher.bytes(ph.medium, "image/*") ?: return@async
+                    val bytes = withTimeoutOrNull(15000) { repo.imageBytes(ph.medium) } ?: return@async
                     val b = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
                     android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, b)
                     if (b.outWidth > 0) synchronized(map) { map[id] = PlantPhotoData(bytes, b.outWidth, b.outHeight, ph.page) }
