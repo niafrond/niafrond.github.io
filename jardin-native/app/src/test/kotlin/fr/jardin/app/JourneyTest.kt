@@ -57,14 +57,8 @@ class JourneyTest : UiTest() {
             assertTrue(has("$i/9 · ${steps[i - 1].label}", substring = false))
         }
         // saut direct par le sélecteur d'étapes
-        tap(rule.onNode(androidx.compose.ui.test.hasText("1/9 · Contexte  ▾", substring = true) and androidx.compose.ui.test.hasClickAction()))
-        click("6/9 · Dessin des zones", substring = true)
+        gotoStep("Dessin des zones")
         assertTrue(has("6/9 · Dessin des zones", substring = false))
-    }
-
-    private fun gotoStep(label: String) {
-        tap(rule.onNode(androidx.compose.ui.test.hasText("  ▾", substring = true) and androidx.compose.ui.test.hasClickAction()))
-        click("/9 · $label", substring = true)
     }
 
     @Test fun terrain_poser_des_points_au_doigt_puis_fermer() {

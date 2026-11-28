@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -65,13 +66,16 @@ object FakeHosts {
 }
 
 /** Socle des tests d'interface : container en répertoire temporaire, WorkManager de test, écrans web factices. */
-abstract class UiTest {
-    @get:Rule val rule: ComposeContentTestRule = createComposeRule()
+abstract class UiBase {
+    abstract val rule: androidx.compose.ui.test.junit4.ComposeTestRule
     lateinit var dir: File
     lateinit var app: Application
     private var savedHosts: HostScreens = HostScreens.default
 
-    @Before open fun setUpBase() {
+    @Before fun setUpBase() = prepare()
+    @After fun tearDownBase() = cleanup()
+
+    fun prepare() {
         app = ApplicationProvider.getApplicationContext()
         dir = Files.createTempDirectory("jardin-ui").toFile()
         AppContainer.install(AppContainer(dir))
@@ -82,7 +86,7 @@ abstract class UiTest {
         fr.jardin.app.link.IncomingLink.consume()
     }
 
-    @After open fun tearDownBase() {
+    fun cleanup() {
         HostScreens.default = savedHosts
         AppContainer.install(null)
         dir.deleteRecursively()
@@ -90,8 +94,6 @@ abstract class UiTest {
 
     val container get() = AppContainer.get(app)
     fun gardens(): List<Garden> = container.gardens.list()
-
-    fun launchApp() { rule.setContent { CompositionLocalProvider(LocalHostScreens provides HostScreens.default) { JardinTheme { JardinApp() } } } ; settle() }
 
     /** Laisse tourner composition, coroutines, I/O (threads réels) et délais d'enregistrement (400 ms). */
     fun settle(ms: Long = 600) {
@@ -123,5 +125,27 @@ abstract class UiTest {
         val t = n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.joinToString("") { it.text }
         return (if (t != null) "$t | " else "") + n.children.joinToString("") { dump(it) }
     }
+    /** Saute à une étape par le sélecteur « n/9 · Étape ▾ » de l'en-tête. */
+    fun gotoStep(label: String) {
+        tap(rule.onNode(hasClickAction() and SemanticsMatcher("sélecteur d'étapes") { n ->
+            n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.joinToString("") { it.text }?.let { it.contains("/9 · ") && it.endsWith("▾") } == true
+        }))
+        click("/9 · $label", substring = true)
+    }
     fun stepLabels() = WizardSteps.all.map { it.label }
+}
+
+/** Tests sur un contenu Compose posé directement (sans MainActivity). */
+abstract class UiTest : UiBase() {
+    @get:Rule val contentRule: ComposeContentTestRule = createComposeRule()
+    override val rule: androidx.compose.ui.test.junit4.ComposeTestRule get() = contentRule
+    fun launchApp() { contentRule.setContent { CompositionLocalProvider(LocalHostScreens provides HostScreens.default) { JardinTheme { JardinApp() } } }; settle() }
+}
+
+/** Tests sur la vraie `MainActivity` (recréation, rotation) : écrans web factices injectés par [HostScreens.default]. */
+abstract class ActivityUiTest : UiBase() {
+    @get:Rule override val rule = androidx.compose.ui.test.junit4.createEmptyComposeRule()
+    var scenario: androidx.test.core.app.ActivityScenario<MainActivity>? = null
+    fun launchActivity() { scenario = androidx.test.core.app.ActivityScenario.launch(MainActivity::class.java); settle() }
+    @After fun closeScenario() { scenario?.close() }
 }

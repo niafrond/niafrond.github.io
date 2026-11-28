@@ -14,8 +14,7 @@ class ValidatedFlowTest : UiTest() {
         launchApp(); await("Jardin validé")
         click("Jardin validé"); await("Contexte")
         // le jardin validé s'ouvre sur l'étape Rendu par le sélecteur
-        tap(rule.onNode(hasText("  ▾", substring = true) and hasClickAction()))
-        click("9/9 · Rendu", substring = true)
+        gotoStep("Rendu")
         await("Plan validé")
         return g
     }
@@ -26,7 +25,7 @@ class ValidatedFlowTest : UiTest() {
         assertTrue(has("Calendrier"))
         // un mois quelconque, puis chaque onglet
         click("Plantation"); click("Entretien"); click("Arrosage"); click("Engrais")
-        click("Avr", substring = true)
+        click("avr", substring = true)
         click("←"); await("Plan validé")
     }
 
@@ -46,6 +45,7 @@ class ValidatedFlowTest : UiTest() {
     }
 
     @Test fun pdf_dialogue_options_et_lancement() {
+        org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
         openValidated()
         click("📄 PDF du jardin"); await("Exporter en PDF")
         click("A3 paysage"); click("Mode simplifié", substring = true); click("Niveau 3", substring = true)
@@ -65,8 +65,9 @@ class ValidatedFlowTest : UiTest() {
 
     @Test fun editeur_avance_factice() {
         openValidated()
-        click("← Modifier le jardin"); await("Essences conseillées")
-        click("🧰 Éditeur avancé"); await("FAKE-EDITOR:plants")
-        click("fake-modifier"); click("fake-fermer-editeur"); await("Essences")
+        gotoStep("Dessin des zones"); await("Types de zones")
+        click("Éditeur avancé", substring = true); await("FAKE-EDITOR:zones")
+        click("fake-modifier"); click("fake-etape-zones"); click("fake-fermer-editeur"); await("Types de zones")
+        assertTrue("le nom modifié dans l'éditeur web est conservé", gardens().single().name.endsWith("!"))
     }
 }
