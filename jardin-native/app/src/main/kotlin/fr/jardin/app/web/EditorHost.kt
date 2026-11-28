@@ -87,7 +87,7 @@ private fun hostClient(ctx: Context): WebViewClient {
     }
 }
 
-@SuppressLint("SetJavaScriptEnabled")
+@SuppressLint("JavascriptInterface", "SetJavaScriptEnabled") // le pont reçu est toujours un HostBridge (méthodes @JavascriptInterface)
 fun createHostWebView(ctx: Context, bridge: Any, background: Int): WebView = WebView(ctx).apply {
     layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
     setBackgroundColor(background)

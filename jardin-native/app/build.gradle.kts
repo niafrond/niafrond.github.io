@@ -37,7 +37,7 @@ val syncWebAssets = tasks.register<Sync>("syncWebAssets") {
 android.sourceSets.getByName("main").assets.srcDir(generatedAssets)
 tasks.configureEach {
     // toute tâche qui lit les assets (fusion, lint, vérifications) attend la copie
-    if (name != "syncWebAssets" && (name.contains("Assets", ignoreCase = true) || name.startsWith("lint"))) dependsOn(syncWebAssets)
+    if (name != "syncWebAssets" && (name.contains("Assets", ignoreCase = true) || name.contains("lint", ignoreCase = true))) dependsOn(syncWebAssets)
 }
 
 dependencies {
