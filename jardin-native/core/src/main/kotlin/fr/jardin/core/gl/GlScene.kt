@@ -144,10 +144,10 @@ fun buildSceneDescription(garden: Garden, o: SceneOptions = SceneOptions()): Sce
     val ground = ArrayList<SceneMesh>()
     val outerSize = radius * 24
     val outer = Grp(0.0, 0.0, 0.0, 0.0); outer.name = "terrain-exterieur"
-    outer.add(ExtrudeP(List(48) { i -> Point(cx + cos(i * 2 * PI / 48) * outerSize / 2, cz + sin(i * 2 * PI / 48) * outerSize / 2) }, 0.0), GlMat("#cfdcc0"), 0.0, -0.02, 0.0, cast = false)
+    outer.add(ExtrudeP(List(48) { i -> Point(cx + cos(i * 2 * PI / 48) * outerSize / 2, cz + sin(i * 2 * PI / 48) * outerSize / 2) }, 0.0), GlMat("#b4cf98"), 0.0, -0.02, 0.0, cast = false)
     ground.addAll(outer.meshes)
     val gg = Grp(0.0, 0.0, 0.0, 0.0); gg.name = "sol"
-    gg.add(ExtrudeP(boundary, 0.0), GlMat(gs.groundTint), 0.0, 0.0, 0.0, cast = false)
+    gg.add(ExtrudeP(boundary, 0.0), GlMat("#a8c98a"), 0.0, 0.0, 0.0, cast = false)
     ground.addAll(gg.meshes)
 
     // ── zones ──
@@ -177,7 +177,7 @@ fun buildSceneDescription(garden: Garden, o: SceneOptions = SceneOptions()): Sce
         }
         val h = hashStr(z.id)
         val spec: Triple<String, Double, Double>? = when (z.type) {
-            "lawn" -> Triple(gs.lawnTint.let { mixHex("#6aa84a", it, 0.35) }, 0.012, 0.0)
+            "lawn" -> Triple("#6aa84a", 0.012, 0.0)
             "terrace" -> if (h % 2 != 0L) Triple("#b9b4a8", 0.0, 0.07) else Triple("#a9815a", 0.0, 0.07)
             "path" -> Triple("#b8ae9a", 0.02, 0.0)
             "vegetable" -> Triple("#5a3f2c", 0.016, 0.0)
