@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Vue 3D</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #10151a; overflow: hidden; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+  #app { position: fixed; inset: 0; touch-action: none; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script type="module">
+// Page hôte de la vue 3D web dans l'app native. Les fichiers ./ui, ./data, ./vendor/three et les *.js racine
+// sont copiés au build depuis jardin/ (voir app/build.gradle.kts) : rien n'est dupliqué dans git.
+// Pont vers Kotlin : objet `JardinHost` (@JavascriptInterface) ; messages JSON {t:...} (voir View3DBridge.kt).
+const bridge = window.JardinHost;
+const post = (m) => { try { bridge.post(JSON.stringify(m)); } catch (e) { /* hors app : ignoré */ } };
+let isReady = false;
+const fail = (code, message) => post({ t: 'error', code, message: String(message || '').slice(0, 300) });
+
+window.addEventListener('error', (e) => fail('js', e.message));
+window.addEventListener('unhandledrejection', (e) => fail('js', e.reason && e.reason.message ? e.reason.message : e.reason));
+
+// Export « Rendu photo » : saveBlob() (ui/draw-util.js) appelle navigator.share({files}) quand canShare() accepte.
+// On intercepte ce partage et on envoie le fichier à Kotlin en base64 par tronçons (Partager / Enregistrer côté natif).
+const CHUNK = 96 * 1024; // multiple de 3 : pas de remplissage « = » au milieu du flux
+let fileSeq = 0;
+async function sendFile(file) {
+  const id = `f${++fileSeq}`;
+  const buf = new Uint8Array(await file.arrayBuffer());
+  const n = Math.max(1, Math.ceil(buf.length / CHUNK));
+  post({ t: 'file-begin', id, name: file.name || 'jardin-3d.png', mime: file.type || 'image/png', chunks: n });
+  for (let i = 0; i < n; i++) {
+    const part = buf.subarray(i * CHUNK, (i + 1) * CHUNK);
+    let bin = '';
+    for (let k = 0; k < part.length; k += 8192) bin += String.fromCharCode.apply(null, part.subarray(k, k + 8192));
+    post({ t: 'file-chunk', id, i, b64: btoa(bin) });
+    if (i % 8 === 7) await new Promise((r) => setTimeout(r, 0));
+  }
+  post({ t: 'file-end', id });
+}
+try {
+  Object.defineProperty(navigator, 'canShare', { configurable: true, value: (d) => !!(d && d.files && d.files.length) });
+  Object.defineProperty(navigator, 'share', { configurable: true, value: async (d) => { for (const f of (d && d.files) || []) await sendFile(f); } });
+} catch (e) { /* tant pis : le téléchargement par défaut sera ignoré */ }
+
+// Retour système : Kotlin appelle window.__jardinBack() → touche Échap (ferme d'abord la fiche / la sélection, puis la vue).
+window.__jardinBack = () => {
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
+};
+
+(async () => {
+  try {
+    const mod = await import('./ui/view3d.js');
+    if (!mod.hasWebGL2()) return fail('webgl2', 'WebGL2 indisponible');
+    if (!mod.isView3DCapable()) return fail('webgl2', 'Appareil jugé trop limité pour la vue 3D');
+    const garden = JSON.parse(bridge.getGardenJson());
+    const unmount = mod.mountView3D(document.getElementById('app'), { garden, onClose: () => post({ t: 'close' }) });
+    const api = await unmount.ready;
+    if (!api) return fail('init', 'initialisation interrompue');
+    isReady = true;
+    post({ t: 'ready' });
+  } catch (e) {
+    fail('init', e && e.message ? e.message : e);
+  }
+})();
+</script>
+</body>
+</html>

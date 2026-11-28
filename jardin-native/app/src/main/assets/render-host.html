@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Rendu du jardin</title>
+<style>
+  :root { --bg: #f6f5ef; --fg: #1d261d; --card: #ffffff; --accent: #2e7d32; color-scheme: light dark; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #14181a; --fg: #e6ece6; --card: #1c2224; --accent: #5fbf84; } }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); overflow: hidden; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; font: 16px/1.4 system-ui, sans-serif; }
+  #app { position: fixed; inset: 0; display: flex; flex-direction: column; }
+  #app > .jd-plan { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script type="module">
+// Page hôte de l'étape « Rendu » : monte `mountPlanStep` (ui/plan-step.js) du web (plan, illustré, isométriques, élévations, calques,
+// saison, jeunes plants, motifs, dégradés, feuille de vues, validation) dans une WebView. Modules copiés au build depuis jardin/.
+// Pont vers Kotlin : `JardinHost` (voir core/.../web/WebEngine.kt). Les boutons qui sortent de l'étape (PDF, 3D, conseils) et
+// « ← Modifier » sont renvoyés à Kotlin (dialogue PDF natif, vue 3D native, navigation) ; les exports SVG/PNG/feuille passent par le partage natif.
+const bridge = window.JardinHost;
+const post = (m) => { try { bridge.post(JSON.stringify(m)); } catch (e) { /* hors app : ignoré */ } };
+window.addEventListener('error', (e) => post({ t: 'error', code: 'js', message: String(e.message || '').slice(0, 300) }));
+window.addEventListener('unhandledrejection', (e) => post({ t: 'error', code: 'js', message: String((e.reason && e.reason.message) || e.reason || '').slice(0, 300) }));
+
+// Exports (saveBlob de ui/draw-util.js appelle navigator.share({files})) : fichier envoyé à Kotlin par tronçons base64.
+const CHUNK = 96 * 1024;
+let fileSeq = 0;
+async function sendFile(file) {
+  const id = `f${++fileSeq}`;
+  const buf = new Uint8Array(await file.arrayBuffer());
+  const n = Math.max(1, Math.ceil(buf.length / CHUNK));
+  post({ t: 'file-begin', id, name: file.name || 'plan.svg', mime: file.type || 'application/octet-stream', chunks: n });
+  for (let i = 0; i < n; i++) {
+    const part = buf.subarray(i * CHUNK, (i + 1) * CHUNK);
+    let bin = '';
+    for (let k = 0; k < part.length; k += 8192) bin += String.fromCharCode.apply(null, part.subarray(k, k + 8192));
+    post({ t: 'file-chunk', id, i, b64: btoa(bin) });
+    if (i % 8 === 7) await new Promise((r) => setTimeout(r, 0));
+  }
+  post({ t: 'file-end', id });
+}
+try {
+  Object.defineProperty(navigator, 'canShare', { configurable: true, value: (d) => !!(d && d.files && d.files.length) });
+  Object.defineProperty(navigator, 'share', { configurable: true, value: async (d) => { for (const f of (d && d.files) || []) await sendFile(f); } });
+} catch (e) { /* tant pis */ }
+
+// Boutons qui quittent l'étape : interceptés en phase de capture avant le code du web.
+const OUT = { 'export-pdf': 'pdf', 'view3d': 'view3d', 'to-advice': 'advice' };
+document.addEventListener('click', (e) => {
+  const b = e.target && e.target.closest ? e.target.closest('[data-act]') : null;
+  const t = b && OUT[b.getAttribute('data-act')];
+  if (!t) return;
+  e.stopPropagation(); e.preventDefault();
+  post({ t });
+}, true);
+
+(async () => {
+  try {
+    const { mountPlanStep } = await import('./ui/plan-step.js');
+    const garden = JSON.parse(bridge.getGardenJson());
+    mountPlanStep(document.getElementById('app'), {
+      garden,
+      onValidate: (g) => post({ t: 'validated', validatedAt: (g.plan && g.plan.validatedAt) || '' }),
+      onBack: () => post({ t: 'back' }),
+    });
+    post({ t: 'ready' });
+  } catch (e) {
+    post({ t: 'error', code: 'init', message: String((e && e.message) || e || '').slice(0, 300) });
+  }
+})();
+</script>
+</body>
+</html>

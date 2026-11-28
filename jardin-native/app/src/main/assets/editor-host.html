@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Éditeur avancé</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="desktop.css">
+<style>
+  /* l'app native fournit déjà PDF et Conseils : on masque ces entrées de l'atelier web */
+  .ws-menu [data-act="menu-pdf"], .ws-menu [data-act="menu-advice"] { display: none !important; }
+  html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+</style>
+</head>
+<body>
+<div id="app" class="app"><p class="muted" style="padding:16px">Chargement…</p></div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<script type="module">
+// Page hôte de l'éditeur web embarqué dans l'app native. Les fichiers ./ui, ./data et les *.js / *.css racine sont copiés au build
+// depuis jardin/ (voir app/build.gradle.kts) : rien n'est dupliqué dans git. Pont vers Kotlin : objet `JardinHost` (@JavascriptInterface),
+// messages JSON {t:...} (voir core/.../webedit/WebEditor.kt : ready, change, step, leave, close, error).
+const bridge = window.JardinHost;
+const post = (m) => { try { bridge.post(JSON.stringify(m)); } catch (e) { /* hors app : ignoré */ } };
+const fail = (code, message) => post({ t: 'error', code, message: String(message || '').slice(0, 300) });
+window.addEventListener('error', (e) => fail('js', e.message));
+window.addEventListener('unhandledrejection', (e) => fail('js', e.reason && e.reason.message ? e.reason.message : e.reason));
+
+(async () => {
+  try {
+    const wiz = await import('./ui/wizard.js');
+    const init = JSON.parse(bridge.getInit());
+    const garden = init.garden;
+    const allowed = new Set(init.steps || []);
+    let step = allowed.has(init.step) ? init.step : [...allowed][0];
+    const root = document.getElementById('app');
+    let unmount = null;
+    let timer = null;
+    let dirty = false;
+
+    // Sauvegarde : l'éditeur modifie `garden` en place et appelle save() ; on renvoie le jardin entier à Kotlin (debounce 400 ms, comme le web).
+    const flush = () => {
+      clearTimeout(timer); timer = null;
+      if (!dirty) return;
+      dirty = false;
+      post({ t: 'change', garden });
+      wiz.setSaveStatus('Enregistré ✓');
+    };
+    const save = () => { dirty = true; wiz.setSaveStatus('Enregistrement…'); clearTimeout(timer); timer = setTimeout(flush, 400); };
+
+    const mount = () => {
+      if (typeof unmount === 'function') { try { unmount(); } catch (e) { console.error(e); } }
+      unmount = wiz.mountWizard(root, {
+        garden, step, navigate, save,
+        onValidate: () => { flush(); post({ t: 'leave', to: 'render' }); },
+      });
+      wiz.setSaveStatus('');
+    };
+    // navigation : les étapes d'édition restent dans la page ; les autres (Contexte, Essences, Rendu, Conseils, accueil) rendent la main au natif
+    function navigate(hash) {
+      const r = wiz.parseRoute(hash);
+      if (r.name === 'wizard' && allowed.has(r.step)) {
+        if (r.step !== step) { step = r.step; post({ t: 'step', id: step }); }
+        flush(); mount(); return;
+      }
+      flush();
+      if (r.name === 'wizard') post({ t: 'leave', to: r.step });
+      else if (r.name === 'advice') post({ t: 'leave', to: 'advice' });
+      else post({ t: 'close' });
+    }
+    // lien « ← » de l'en-tête (href="#/") et autres liens du web
+    window.addEventListener('hashchange', () => { const h = location.hash; try { history.replaceState(null, '', location.pathname); } catch (e) { /* ok */ } if (h) navigate(h); });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
+    window.addEventListener('pagehide', flush);
+
+    // appels de Kotlin
+    window.__jardinFlush = flush;
+    // retour système : ferme d'abord plein écran / fenêtre / feuille, sinon enregistre et demande la fermeture
+    window.__jardinBack = () => {
+      const exit = document.querySelector('[data-role="ws-exit-full"]');
+      if (exit) { exit.click(); return; }
+      if (document.querySelector('.overlay, .ws-menu')) {
+        (document.activeElement || document).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
+        return;
+      }
+      flush(); post({ t: 'close' });
+    };
+
+    mount();
+    post({ t: 'ready' });
+  } catch (e) {
+    fail('init', e && e.message ? e.message : e);
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>QR code</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #fff; overflow: hidden; }
+  #qr { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  #qr svg { width: 100%; height: 100%; display: block; }
+</style>
+</head>
+<body>
+<div id="qr"></div>
+<script type="module">
+// QR code du lien de partage : jardin/qr.js (+ vendor/qrcode.js) dans une WebView minuscule, copiés au build depuis jardin/.
+// Kotlin donne le texte par `JardinHost.getText()` et reçoit {t:'qr', ok:true} ou {t:'qr', ok:false, reason:'too-big'|'error'}.
+const bridge = window.JardinHost;
+const post = (m) => { try { bridge.post(JSON.stringify(m)); } catch (e) { /* ignoré */ } };
+(async () => {
+  try {
+    const { qrSvg } = await import('./qr.js');
+    const text = String(bridge.getText() || '');
+    const svg = qrSvg(text, { size: 512 }); // null si vide ou plus long que QR_MAX_BYTES
+    if (!svg) return post({ t: 'qr', ok: false, reason: 'too-big' });
+    document.getElementById('qr').innerHTML = svg;
+    post({ t: 'qr', ok: true });
+  } catch (e) {
+    post({ t: 'qr', ok: false, reason: 'error', message: String(e && e.message ? e.message : e).slice(0, 200) });
+  }
+})();
+</script>
+</body>
+</html>

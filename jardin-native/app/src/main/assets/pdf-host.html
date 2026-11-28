@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDF du jardin</title>
+</head>
+<body>
+<script type="module">
+// Page hôte HORS ÉCRAN du générateur PDF web (jardin/pdf-content.js) : chargée par une WebView sans interface, hébergée par le
+// service de premier plan PdfGenerationService. Aucun DOM visible. Les modules ./*.js et ./ui/ sont copiés au build depuis jardin/.
+// Pont vers Kotlin : objet `JardinHost` (@JavascriptInterface) ; messages JSON {t:...} (voir core/.../web/WebEngine.kt).
+//   JS -> Kotlin : ready, progress{pct,label}, file-begin / file-chunk / file-end (le PDF, base64 par tronçons de 96 Ko),
+//                  pdf-done{filename,pages}, pdf-error{message,step,cancelled,diag}, error{code,message}.
+//   Kotlin -> JS : getGardenJson(), getOptionsJson() (état du dialogue PDF), getAppVersion() ; window.__pdfCancel().
+const bridge = window.JardinHost;
+const post = (m) => { try { bridge.post(JSON.stringify(m)); } catch (e) { /* hors app : ignoré */ } };
+const ctrl = new AbortController();
+window.__pdfCancel = () => ctrl.abort();
+window.addEventListener('error', (e) => post({ t: 'error', code: 'js', message: String(e.message || '').slice(0, 300) }));
+window.addEventListener('unhandledrejection', (e) => post({ t: 'error', code: 'js', message: String((e.reason && e.reason.message) || e.reason || '').slice(0, 300) }));
+
+const CHUNK = 96 * 1024; // multiple de 3 : pas de remplissage « = » au milieu du flux
+async function sendBytes(bytes, name, mime) {
+  const id = 'pdf1';
+  const n = Math.max(1, Math.ceil(bytes.length / CHUNK));
+  post({ t: 'file-begin', id, name, mime, chunks: n });
+  for (let i = 0; i < n; i++) {
+    const part = bytes.subarray(i * CHUNK, (i + 1) * CHUNK);
+    let bin = '';
+    for (let k = 0; k < part.length; k += 8192) bin += String.fromCharCode.apply(null, part.subarray(k, k + 8192));
+    post({ t: 'file-chunk', id, i, b64: btoa(bin) });
+    if (i % 8 === 7) await new Promise((r) => setTimeout(r, 0));
+  }
+  post({ t: 'file-end', id });
+}
+
+function diagText(e) {
+  const d = (e && e.diag) || {};
+  return [
+    d.causes && d.causes.length ? `Cause(s) : ${d.causes.join(' | ')}` : '',
+    d.svgKb != null ? `SVG : ${d.svgKb} Ko, ${d.elements} éléments` : '',
+    d.pxWidth ? `Résolution : ${d.pxWidth}x${d.pxHeight}` : '',
+    e && e.firstCause && e.firstCause.diag ? `Premier essai : ${(e.firstCause.diag.causes || []).join(' | ')}` : '',
+  ].filter(Boolean).join('\n');
+}
+
+(async () => {
+  let step = '';
+  try {
+    const [{ buildGardenPdf }, { rasterizeSVG, loadPhotoThumb }, { toPdfOptions }] = await Promise.all([
+      import('./pdf-content.js'), import('./pdf-raster.js'), import('./ui/pdf-dialog.js'),
+    ]);
+    const garden = JSON.parse(bridge.getGardenJson());
+    const opts = toPdfOptions(JSON.parse(bridge.getOptionsJson() || '{}'));
+    post({ t: 'ready' });
+    let last = '';
+    const res = await buildGardenPdf(garden, opts, {
+      rasterize: rasterizeSVG, photo: opts.photos ? loadPhotoThumb : null, signal: ctrl.signal, appVersion: String(bridge.getAppVersion() || ''),
+      onProgress: ({ label, step: s, total }) => {
+        step = label;
+        const pct = Math.round((s / Math.max(1, total)) * 100);
+        const key = `${pct}|${label}`;
+        if (key !== last) { last = key; post({ t: 'progress', pct, label }); }
+      },
+    });
+    if (ctrl.signal.aborted) throw Object.assign(new Error('annulé'), { name: 'AbortError' });
+    await sendBytes(res.bytes, res.filename || 'jardin.pdf', 'application/pdf');
+    post({ t: 'pdf-done', filename: res.filename || 'jardin.pdf', pages: res.pages || 0 });
+  } catch (e) {
+    const cancelled = !!(e && e.name === 'AbortError') || ctrl.signal.aborted;
+    post({ t: 'pdf-error', message: String((e && e.message) || e || 'erreur').slice(0, 300), step: String((e && e.step) || step || '').slice(0, 120), cancelled, diag: diagText(e) });
+  }
+})();
+</script>
+</body>
+</html>
