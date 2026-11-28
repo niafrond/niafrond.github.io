@@ -23,7 +23,25 @@ android {
     lint { disable += "ProduceStateDoesNotAssignValue" }
 }
 
+// Vue 3D web : les fichiers de `jardin/` (jamais dupliqués dans git) sont copiés au build dans les assets générés de l'app.
+val jardinWebDir = layout.projectDirectory.dir("../../jardin")
+val generatedAssets = layout.buildDirectory.dir("generated/jardin-web-assets")
+val syncView3dAssets = tasks.register<Sync>("syncView3dAssets") {
+    description = "Copie la vue 3D web (jardin/) dans les assets générés de l'APK"
+    into(generatedAssets)
+    from(jardinWebDir) {
+        include("*.js", "ui/**", "data/**", "vendor/three/**")
+        exclude("tests/**", "**/*.md", "sw.js", "ui/*.md")
+    }
+}
+android.sourceSets.getByName("main").assets.srcDir(generatedAssets)
+tasks.configureEach {
+    // toute tâche qui lit les assets (fusion, lint, vérifications) attend la copie
+    if (name != "syncView3dAssets" && (name.contains("Assets", ignoreCase = true) || name.startsWith("lint"))) dependsOn(syncView3dAssets)
+}
+
 dependencies {
+    implementation("androidx.webkit:webkit:1.12.1")
     implementation(project(":core"))
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(composeBom)

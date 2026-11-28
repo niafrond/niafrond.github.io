@@ -6,6 +6,7 @@ on:
     branches: ['**']
     paths:
       - 'jardin-native/**'
+      - 'jardin/**'  # la vue 3D de l'APK est copiée depuis jardin/ au build
       - '.github/workflows/jardin-native.yml'
 
 jobs:

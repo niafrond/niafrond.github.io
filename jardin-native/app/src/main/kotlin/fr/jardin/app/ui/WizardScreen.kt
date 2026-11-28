@@ -120,7 +120,7 @@ fun WizardScreen(gardenId: String, onBack: () -> Unit, onPdf: (String) -> Unit =
         "advice" -> { AdviceScreen(s.garden, onChange = vm::update, onBack = { sub = null }, onPdf = { onPdf(gardenId) }); return }
         "shopping" -> { ShoppingScreen(s.garden, onBack = { sub = null }); return }
         "cost" -> { CostScreen(s.garden, onBack = { sub = null }); return }
-        "3d" -> { BackHandler { sub = null }; fr.jardin.app.gl.Garden3DScreen(s.garden, onClose = { sub = null }); return }
+        "3d" -> { BackHandler { sub = null }; fr.jardin.app.gl.Garden3DWebScreen(s.garden, onClose = { sub = null }); return }
     }
 
     // « Précédent » du système : étape précédente, puis accueil depuis la première étape.
