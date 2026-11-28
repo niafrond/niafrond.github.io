@@ -90,6 +90,20 @@ fun WizardScreen(gardenId: String, onBack: () -> Unit) {
         return
     }
 
+    // étape Rendu : atelier plein écran, écrans après validation (conseils, courses, coût) et écrans « bientôt »
+    val render = remember(gardenId) { RenderController() }
+    var sub by remember(gardenId) { mutableStateOf<String?>(null) }
+    if (s.stepId == "render" && render.fullscreen) {
+        RenderWorkshop(s.garden, render, onValidated = { g -> vm.update { g }; sub = null }, onModify = { vm.goTo("plants") }, onSoon = { sub = it }, onAdvice = { sub = "advice" })
+        return
+    }
+    when (sub) {
+        "advice" -> { AdviceScreen(s.garden, onChange = vm::update, onBack = { sub = null }, onPdf = { sub = "pdf" }); return }
+        "shopping" -> { ShoppingScreen(s.garden, onBack = { sub = null }); return }
+        "cost" -> { CostScreen(s.garden, onBack = { sub = null }); return }
+        "3d", "pdf" -> { SoonScreen(sub!!, onBack = { sub = null }); return }
+    }
+
     // « Précédent » du système : étape précédente, puis accueil depuis la première étape.
     BackHandler(enabled = s.previous != null) { vm.goPrevious() }
 
@@ -113,6 +127,10 @@ fun WizardScreen(gardenId: String, onBack: () -> Unit) {
                 "sun" -> SunStepScreen(s.garden, onChange = vm::update)
                 "beds" -> BedsStepScreen(s.garden, onChange = vm::update, goTo = vm::goTo)
                 "plants" -> PlantsStepScreen(s.garden, onChange = vm::update, goTo = vm::goTo)
+                "render" -> if (s.garden.status == "validated" && sub != "review") GardenHomeScreen(
+                    s.garden, onReview = { sub = "review" }, onAdvice = { sub = "advice" }, onShopping = { sub = "shopping" }, onCost = { sub = "cost" },
+                    onPdf = { sub = "pdf" }, on3d = { sub = "3d" }, onEdit = { vm.goTo("plants") },
+                ) else RenderStep(s.garden, render, onValidated = { g -> vm.update { g }; sub = null }, onModify = { vm.goTo("plants") }, onSoon = { sub = it }, onAdvice = { sub = "advice" })
                 else -> ComingSoonStep(s.step.label)
             }
         }
