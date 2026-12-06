@@ -122,6 +122,7 @@ Objectif : localiser un module sans lire de gros fichiers. Consulter cette carte
 - `storyScreens.js` — Écrans de base de l'histoire (un par région/sanctuaire : décor, PNJ, ennemis, coffres, sorties).
 - `storyText.js` — Textes de l'histoire : titre, introduction et épilogue de « La Légende de Hou Yi ». Extrait de story.js (ré-exporté).
 - `enemyBehaviors.js` — Comportements distinctifs de boss (Dragon de feu, Reine de glace, Chevalier noir) : armure, garde, contre-attaque, tempête, pastilles. Module pur.
+- `guardCombo.js` — Garde (prochain coup paré en totalité) et coup combiné (deux barres pleines, 150 % des dégâts d'arme). Module pur ; câblé dans combatStats.js (resolveStrike), game.js, gameSpellList.js et gameHud.js.
 - `gearEffects.js` — Effets de combat de l'équipement (`effects` : dégâts contre altération, bonus de sorts, résistances par source, signature, parade → qì, résistance aux contrôles). Module pur.
 - `stuff.js` — Stuff : casque, collier, bracelet et bague. Module pur (sans DOM).
 - `stuffView.js` — Onglet « Stuff » : casque, collier, bracelet et bague (stuff.js). Affichage et actions du joueur ; la logique est dans stuff.js.

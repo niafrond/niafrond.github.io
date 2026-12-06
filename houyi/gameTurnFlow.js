@@ -375,7 +375,7 @@ export function applyEnemyActionNow(decision){
     playSfx('weaponHit', { isPlayer: false, rarity: enemy.weapon.rarity });
     const icon = getWeaponIcon(enemy.weapon.type, enemy.weapon.rarity);
     showStrikeAnimation({ icon, title: enemy.weapon.name, source: enemy.name, target: `→ ${partyHitName()}`, projectile: enemy.weapon.type === 'bow' ? 'arrow' : 'melee' }, strike, false, dmg);
-    log(`${icon} ${enemy.name} utilise ${enemy.weapon.name} ! ${dmg} dégâts.${strike.crit ? ' Coup critique !' : ''}${strike.unblockable ? ' Coup inblocable !' : ''}${strike.block === 'total' ? ' Vous bloquez entièrement le coup.' : strike.block === 'partial' ? ' Vous parez le coup.' : ''}`);
+    log(`${icon} ${enemy.name} utilise ${enemy.weapon.name} ! ${dmg} dégâts.${strike.crit ? ' Coup critique !' : ''}${strike.unblockable ? ' Coup inblocable !' : ''}${strike.guarded ? ' Votre garde pare entièrement le coup !' : strike.block === 'total' ? ' Vous bloquez entièrement le coup.' : strike.block === 'partial' ? ' Vous parez le coup.' : ''}`);
     return true;
 }
 

@@ -1330,3 +1330,12 @@ body.target-actions-on #player-spells > :not(#target-actions) { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { #enemy-stats.active-turn, body.rt #enemy-stats.active-turn { animation: none; } }
 body.no-anim #enemy-stats.active-turn, body.fx-low #enemy-stats.active-turn { animation: none; }
+
+/* Garde et coup combiné (guardCombo.js) : sous la Xiūxiān, une ligne chacun (nom + indication). */
+#player-spells > #guard-button { order: 11; grid-column: 1 / -1; width: 100%; display: flex; gap: 4px; }
+#player-spells > #guard-button > .xiu-btn { flex: 1 1 0; min-width: 0; flex-direction: row; align-items: center; justify-content: space-between; gap: 6px; padding-top: 3px; padding-bottom: 3px; text-align: left; box-sizing: border-box; }
+#player-spells > #guard-button .spell-name, #player-spells > #guard-button .spell-cost { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.guard-btn.guard-up { box-shadow: 0 0 0 2px #4aa3d8 inset; background: rgba(74,163,216,.22); }
+.combo-btn.combo-ready { box-shadow: 0 0 0 2px #f2c14e inset; animation: comboPulse 1.2s ease-in-out infinite; }
+@keyframes comboPulse { 50% { box-shadow: 0 0 0 2px #f2c14e inset, 0 0 8px 2px rgba(242,193,78,.7); } }
+@media (prefers-reduced-motion: reduce) { .combo-btn.combo-ready { animation: none; } }

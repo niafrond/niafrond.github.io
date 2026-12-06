@@ -174,6 +174,14 @@ export function chooseAction(effect, opts = {}){
     dispatchAction('player', effect, !!opts.turnBound, { caster: casterName(id), casterId: id || 'assassin', target: enemy?.name, ...opts.info });
     return true;
 }
+/** Coup combiné (guardCombo.js) : les barres de tous les participants se vident, puis l'effet part ou entre dans la file commune. */
+export function chooseComboAction(ids, effect, info = {}){
+    if(!decoupled()) return false;
+    ids.forEach(id => spendClass(gameState.charge, player, id, chargeFactor()));
+    showSpentCharge();
+    dispatchAction('player', effect, false, info);
+    return true;
+}
 /** Applique tout de suite le chargement dépensé à l'écran (boutons d'action, barres des personnages et de l'ennemi, arme, objets) sans attendre le ticker. */
 function showSpentCharge(){
     if(typeof document === 'undefined') return;

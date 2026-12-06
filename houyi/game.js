@@ -21,7 +21,8 @@ import { isInTranse, endTranse, startTranse, transeEffectFor, mergeTranseEffects
 import { POTIONS, normalizePotions, potionHeal, drinkPotion, drinkBlockReason, applyQueuedPotion } from "./potions.js";
 import { normalizeSkills, actionSpells, teamStartMana } from "./skills.js";
 import { normalizeRoster, usableClasses, hinderedClasses, grantClass, CLASS_SHORT, START_CLASS } from "./classRoster.js";
-import { newCharge, newActionQueue, initCharge } from "./classCharge.js";
+import { newCharge, newActionQueue, initCharge, isClassReady } from "./classCharge.js";
+import { COMBO_PCT, raiseGuard, dropGuard, isGuarding, comboPair, comboDamage } from "./guardCombo.js";
 import { allyWeaponBonus } from "./weapons.js";
 import { allyEquippedWeapon, ensureAllyWeapon, ensureAllyWeapons } from "./allyWeapons.js";
 import { buildTeam, teamAllies, allyMaxHp, damageAlly, ALLIES, livingAllies, pickAnyAlly, reviveAlly, healAlly, recruitedAllies, allyHpOf, healAllyAtRest } from "./allies.js";
@@ -77,7 +78,7 @@ import { showCombatAnimation, showStrikeAnimation } from './gameStatsTab.js';
 export * from './gameStatsTab.js';
 import { showAttributeMenu, updateLevelHud } from './gameLevelUp.js';
 export * from './gameLevelUp.js';
-import { updateAvailableSpells, combatSpellList, getTurnClass, chooseAction, classCanAct, spendActionCharge, chargeFactor, decoupled, withCaster, resumeAfterBoundary, refillActionBar } from './gameSpellList.js';
+import { updateAvailableSpells, combatSpellList, getTurnClass, usableNow, chooseComboAction, chooseAction, classCanAct, spendActionCharge, chargeFactor, decoupled, withCaster, resumeAfterBoundary, refillActionBar } from './gameSpellList.js';
 import { setupFoeGroup, targetGate, snapshotFoe, spreadAreaEffects } from './foes.js';
 import { isAreaSpell, isAreaWeapon, spellNeedsTarget } from './targeting.js';
 import { livingFoes, skullShare } from './enemyGroup.js';
@@ -1627,6 +1628,7 @@ export function restartCombat({ keepHp = true } = {}){
     // La jauge de Xiūxiān est conservée d'un combat à l'autre ; seul son état actif (3 tours) ne l'est pas. Les points de Bataille la remontent au moins à leur niveau.
     player.transe = 0; player.transeClass = null;
     gameState.turnClass = null;   // la classe du tour revient à celle du héros
+    dropGuard(player);   // la garde ne se garde pas d'un combat à l'autre
     gameState.foes = [];   // groupe d'ennemis reconstruit par newEnemy (foes.js)
     gameState.charge = newCharge();   // les barres sont initialisées plus bas (initCharge), une fois l'ennemi en place
     gameState.actionQueue = newActionQueue(); gameState.runningAction = null; gameState.enemyPending = null;
@@ -2125,6 +2127,53 @@ export function useWeapon(hand = 'right'){
     };
     if(chooseAction(effect, { info: { name: weapon.name, damage: weapon.damage, area: isAreaWeapon(weapon) } })) return;   // classe consommée ; l'effet part tout de suite ou entre dans la file commune
     effect();
+}
+
+// -------------------------------------
+// Garde : au lieu d'un coup de plateau, le héros lève sa garde ; le prochain coup reçu est paré en totalité (guardCombo.js, resolveStrike). Le tour passe à l'ennemi.
+/** La garde peut-elle être levée maintenant ? Tour de plateau du joueur, plateau au repos, combat non scripté, garde pas déjà levée. */
+export function canRaiseGuard(){
+    return gameState.combatState === 'active' && !enemy?.isTutorialEnemy && !enemy?.duel && currentTurn === 'player' && !turnFlags.foxPlaying
+        && !isBoardResolving() && actionGuard.blockReason() === null && !isGuarding(player) && !partyWiped();
+}
+export function raisePlayerGuard(){
+    if(!canRaiseGuard()) return false;
+    raiseGuard(player);
+    actionGuard.markPlayerAction();
+    playSfx('parryQi');
+    log(`${player.name || 'Hou Yi'} lève sa garde : le prochain coup sera paré en totalité.`);
+    finishPlayerTurn();   // pas de coup de plateau : le tour passe à l'ennemi
+    return true;
+}
+
+// -------------------------------------
+// Coup combiné : deux personnages à barre pleine frappent ensemble (150 % des dégâts habituels de leur arme) et vident leur barre.
+const memberWeapon = id => (id === 'assassin' ? player.equippedWeapon : allyEquippedWeapon(player, id)) || null;
+/** Personnages armés, vivants, à barre pleine : [{ id, damage }]. */
+export function comboReadyMembers(){
+    if(gameState.combatState !== 'active' || !decoupled() || (player.statusEffects?.sealed || 0) > 0) return [];
+    return usableNow().filter(id => isClassReady(gameState.charge, id)).map(id => ({ id, damage: memberWeapon(id)?.damage || 0 }));
+}
+export const comboAvailable = () => comboPair(comboReadyMembers()).length > 0;
+export function useComboAttack(){
+    if(gameState.combatState !== 'active' || !decoupled()) return false;
+    if(rejectRushedAction()) return false;
+    const pair = comboPair(comboReadyMembers());
+    if(!pair.length){ log("Coup combiné : il faut deux personnages armés dont la barre d'action est pleine."); return false; }
+    if(partyWiped()){ handlePlayerDeath(); return false; }
+    if(targetGate(false, () => useComboAttack())) return false;
+    actionGuard.markPlayerAction();
+    const members = pair.map(m => ({ id: m.id, weapon: memberWeapon(m.id), ally: m.id === 'assassin' ? null : gameState.allies?.[m.id] }));
+    const names = members.map(m => m.ally?.name || player.name || 'Hou Yi');
+    logActiveAction(`lance un coup combiné avec ${names[1]} (${COMBO_PCT} % des dégâts, barres vidées)`);
+    const strike = i => { if(gameState.combatState === 'active' && enemy.hp > 0) strikeWithWeapon(members[i].weapon, { ally: members[i].ally, pct: COMBO_PCT }); };
+    chooseComboAction(members.map(m => m.id), () => {
+        playSfx('spellCast', { isPlayer: true });
+        log(`Coup combiné de ${names.join(' et ')} !`);
+        strike(0);
+        setTimeout(() => { strike(1); tutorialCallbacks.onWeaponUsed?.(); endAction(); }, 700 * animationFactor());
+    }, { name: 'Coup combiné', damage: comboDamage(pair), caster: names.join(' + '), casterId: pair[0].id, target: enemy?.name });
+    return true;
 }
 
 // Coup d'arme du joueur sur l'ennemi (dégâts, critique, vol de vie, animation) ; ne consomme ni PA ni tour.
