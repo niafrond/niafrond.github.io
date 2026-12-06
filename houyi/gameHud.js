@@ -19,11 +19,12 @@ import { bindStatusBadges, markPressHeld, bindTooltip, ensureSpellTooltip, place
 import { createWeaponButton, statValueHtml } from './gameInventoryTabs.js';
 import { updatePlayerStatsTab } from './gameStatsTab.js';
 import { updateLevelHud } from './gameLevelUp.js';
+import { isGuarding } from './guardCombo.js';
 import { createSpellButtons, getTurnClass, decoupled, memberGauge, refreshClassPicker } from './gameSpellList.js';
 import { renderAllyBar, showXiuText } from './alliesView.js';
 import { renderFoeBar } from './foesView.js';
 import { isInTranse, classAllowsUltimate, storeGauge, TRANSE_TURNS } from './transe.js';
-import { bonusTurnBadge, canEntityCastSpell, castUltimate, activateXiuxian, allyInXiuxian, syncGauge, clampManaToCaps, classIcon, currentTurn, enemy, gameState, getUltimateTooltipHtml, transeTooltipHtml, getWeaponIcon, markMultiManaSpell, player, spellCostHtml, spellEffectIcon, syncPlayerControlsLock, ultimateManaBarHtml } from './game.js';
+import { canRaiseGuard, raisePlayerGuard, comboAvailable, useComboAttack, bonusTurnBadge, canEntityCastSpell, castUltimate, activateXiuxian, allyInXiuxian, syncGauge, clampManaToCaps, classIcon, currentTurn, enemy, gameState, getUltimateTooltipHtml, transeTooltipHtml, getWeaponIcon, markMultiManaSpell, player, spellCostHtml, spellEffectIcon, syncPlayerControlsLock, ultimateManaBarHtml } from './game.js';
 
 // Nom de l'ennemi dans la barre de stats : caractères chinois simplifiés par défaut (bestiaryNames.js), pinyin après un clic sur l'ennemi (et inversement).
 // Le choix est gardé pour toute la session de jeu ; sans entrée pour le gabarit, le nom du gabarit reste affiché.
@@ -169,6 +170,27 @@ function renderXiuButton({ inTranse, canActivate, gaugeLevel }){
     box.appendChild(xiu);
 }
 
+// Garde et coup combiné : deux cartes pleine largeur sous la Xiūxiān (#guard-button). Garde : on ne joue pas de coup de plateau, le prochain coup reçu est paré en totalité.
+// Coup combiné : actif quand deux personnages armés ont leur barre pleine ; 150 % de leurs dégâts, leurs barres se vident.
+function renderGuardComboButtons(){
+    const box = document.getElementById('guard-button');
+    if(!box) return;
+    box.innerHTML = '';
+    if(gameState.combatState !== 'active' || !decoupled() || enemy?.isTutorialEnemy) return;
+    const up = isGuarding(player);
+    const guard = actionCard(`guard-btn${up ? ' guard-up' : ''}`, canRaiseGuard(), () => { raisePlayerGuard(); });
+    guard.innerHTML = `<div class="spell-name">Garde</div><div class="spell-cost">${up ? 'Levée : prochain coup paré' : 'Passer le coup de plateau'}</div>`;
+    guard.title = 'Ne faites pas de coup de plateau : le prochain coup reçu est paré en totalité.';
+    box.appendChild(guard);
+    const ready = comboAvailable();
+    const combo = actionCard(`combo-btn${ready ? ' combo-ready' : ''}`, ready, () => { useComboAttack(); });
+    combo.innerHTML = `<div class="spell-name">Coup combiné</div><div class="spell-cost">${ready ? '150 % des dégâts · barres vidées' : 'Deux barres pleines requises'}</div>`;
+    combo.title = 'Deux personnages à barre pleine frappent ensemble avec 150 % des dégâts de leur arme ; leurs deux barres se vident.';
+    box.appendChild(combo);
+}
+
+if(typeof document !== 'undefined') document.addEventListener('charge-changed', () => { try { renderGuardComboButtons(); } catch { /* pas de combat affiché */ } });
+
 export function updateStats(){
     syncPlayerControlsLock();
     updateLevelHud();
@@ -220,6 +242,7 @@ export function updateStats(){
     const canActivate = !inTranse && isRageFull(player) && gameState.combatState === 'active' && (currentTurn === 'player' || decoupled());   // jauge pleine : on déclenche la Xiūxiān en la touchant
     const ultimateReady = false;   // plus d'ultime à jauge : les invocations sont des sorts du Mage (gameSpellList.js)
     const ultimateManaReached = !!equippedUltimate && (player.cheatFreeSpells === true || canCastUltimateMana(player, equippedUltimate));   // clignote seulement si le qì collecté suffit aussi
+    renderGuardComboButtons();
     renderXiuButton({ equippedUltimate, inTranse, canActivate, ultimateReady, ultimateManaReached, gaugeLevel });
     // Héros avec jauge de rage : sa fiche est déjà bien remplie, la fiche ennemie reçoit plus de largeur (style.css `.has-rage`).
     document.querySelector('.stats-container')?.classList.toggle('has-rage', true);

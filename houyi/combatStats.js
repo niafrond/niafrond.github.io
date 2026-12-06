@@ -220,16 +220,18 @@ export function resolveStrike(rawDamage, attacker, target, { rng = Math.random, 
     if (crit) damage = applyCrit(damage);
     const bonus = crit ? applyCrit(enrageBonus) : enrageBonus;
     const forced = !!target?.tutorialBlock;   // blocage imposé du tutoriel : jamais requalifié
-    const wall = hasShieldWall(target);   // Bastion Infranchissable : tout est bloqué, même les coups très puissants ou inblocables
+    const guarded = !!target?.guardUp && !forced && attacker !== target;   // Garde levée (guardCombo.js) : ce coup est paré en totalité, puis la garde retombe (un coup que le héros se porte lui-même, Confus, ne la consomme pas)
+    if (guarded) delete target.guardUp;
+    const wall = hasShieldWall(target) || guarded;   // Bastion Infranchissable ou garde : tout est bloqué, même les coups très puissants ou inblocables
     const unblockable = damage >= UNBLOCKABLE_DAMAGE && !forced && !wall;
     let block = wall ? 'total' : unblockable ? 'none' : rollBlock(target, rng);
     const intended = damage + bonus;   // dégâts prévus (critique inclus) avant blocage : 1re annonce de l'animation
     const heavy = !forced && !wall && block !== 'none' && isHeavyHit(damage, target);
     if (heavy) block = 'partial';   // un coup très puissant ne se bloque pas entièrement
     if (crit && !forced && !wall && block === 'total') block = 'partial';   // un coup critique ne se bloque pas entièrement (il peut être paré)
-    damage = applyBlock(damage, block, heavy) + bonus;
+    damage = guarded ? 0 : applyBlock(damage, block, heavy) + bonus;   // garde : parade totale, bonus de Fureur compris
     if (block !== 'none') strikeHooks.onBlock(target, block);
-    return { damage, crit, block, intended, heavy, unblockable };
+    return guarded ? { damage, crit, block, intended, heavy, unblockable, guarded } : { damage, crit, block, intended, heavy, unblockable };   // `guarded` seulement pour un coup paré par la garde
 }
 
 // Hook posé par game.js : appelé quand une cible bloque ou pare un coup (effets d'équipement « après une parade », voir gearEffects.js).

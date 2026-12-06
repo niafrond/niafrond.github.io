@@ -111,6 +111,7 @@
   "gameTooltips.js",
   "gameTurnFlow.js",
   "gearEffects.js",
+  "guardCombo.js",
   "icon.svg",
   "icons.js",
   "itemReuse.js",
