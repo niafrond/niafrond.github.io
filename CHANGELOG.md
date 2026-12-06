@@ -1,3 +1,9 @@
+## [3.50.0](https://github.com/niafrond/niafrond.github.io/compare/v3.49.0...v3.50.0) (2026-12-06)
+
+### Features
+
+* **houyi:** ajouter la garde et le coup combiné ([#813](https://github.com/niafrond/niafrond.github.io/issues/813)) ([8f543ce](https://github.com/niafrond/niafrond.github.io/commit/8f543ce5f47ce1558cb45cd1c9e475bd007660ef))
+
 ## [3.49.0](https://github.com/niafrond/niafrond.github.io/compare/v3.48.0...v3.49.0) (2026-11-27)
 
 ### Features
