@@ -1,3 +1,9 @@
+## [3.50.1](https://github.com/niafrond/niafrond.github.io/compare/v3.50.0...v3.50.1) (2026-12-14)
+
+### Bug Fixes
+
+* **match3-quest:** faire commencer le joueur dans le tutoriel ([#814](https://github.com/niafrond/niafrond.github.io/issues/814)) ([0c98641](https://github.com/niafrond/niafrond.github.io/commit/0c9864179371363cecbd453c7f077d2194fbcbd5))
+
 ## [3.50.0](https://github.com/niafrond/niafrond.github.io/compare/v3.49.0...v3.50.0) (2026-12-06)
 
 ### Features
