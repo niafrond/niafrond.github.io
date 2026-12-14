@@ -466,10 +466,11 @@ function _startTutorialCombat() {
                 hp: Math.min(_duelEnemy.hp, 40), maxHp: Math.min(_duelEnemy.maxHp, 40),
                 attack: Math.min(_duelEnemy.attack, 4), defense: 0,
                 spells: [], abilities: [], useDumbAI: true, isTutorialEnemy: true, duel: null,   // pas de pièges ni de tirs rapides
-                attributes: { ..._duelEnemy.attributes, agility: 0 }   // Fengmeng sans agilité : Hou Yi (J1) joue en premier
+                attributes: { ..._duelEnemy.attributes, agility: 0, morale: 0 }   // ni agilité ni moral (l'initiative les additionne) : Hou Yi (J1) joue en premier
             });
             _duelEnemy = null;
         }
+        enemy.prep = { tags: [], lines: [], playerBonusPA: 0, enemyBonusPA: 0, playerFirst: true, enemyFirst: false, enemyStatus: null, playerStatus: null, weaknessRevealed: false, boardBoost: null };   // le joueur ouvre toujours le tuto, jamais d'embuscade
         startNewCombat(enemy);
         // La barre de chargement ne bloque rien dans le tutoriel : elle démarre pleine et le reste (seule l'étape 2 la vide une fois, pour la montrer).
         const charge = g.gameState.charge;
