@@ -1,3 +1,9 @@
+## [3.50.2](https://github.com/niafrond/niafrond.github.io/compare/v3.50.1...v3.50.2) (2026-12-15)
+
+### Bug Fixes
+
+* **houyi:** faire commencer le joueur dans le tutoriel ([#815](https://github.com/niafrond/niafrond.github.io/issues/815)) ([25c2f2c](https://github.com/niafrond/niafrond.github.io/commit/25c2f2ccf939b95e8273069c95206926a8f9f732))
+
 ## [3.50.1](https://github.com/niafrond/niafrond.github.io/compare/v3.50.0...v3.50.1) (2026-12-14)
 
 ### Bug Fixes
