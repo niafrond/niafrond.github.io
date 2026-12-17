@@ -1,3 +1,9 @@
+## [3.51.0](https://github.com/niafrond/niafrond.github.io/compare/v3.50.2...v3.51.0) (2026-12-17)
+
+### Features
+
+* **houyi:** menu d'actions à la demande et animation du coup combiné ([#816](https://github.com/niafrond/niafrond.github.io/issues/816)) ([dd68a17](https://github.com/niafrond/niafrond.github.io/commit/dd68a173f957a6526189f0d3b64355d0f997acd8))
+
 ## [3.50.2](https://github.com/niafrond/niafrond.github.io/compare/v3.50.1...v3.50.2) (2026-12-15)
 
 ### Bug Fixes
