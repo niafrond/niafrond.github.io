@@ -26,6 +26,7 @@ import { escapeHtml } from './escapeHtml.js';
 import { unreachableCosts, unreachableText } from './spellReach.js';
 import { chargePaceFactor } from './gameOptions.js';
 import { addThreat } from './enemyTargeting.js';
+import { syncActionMenu, openActionMenu, closeActionMenu, toggleActionMenu, ensureCloseButton } from './actionMenu.js';
 import { allyEquippedWeapon } from './allyWeapons.js';
 import { endAction, partyTargetName, xiuMembers, getManaCapForColor, getLeftHandWeapon, canEntityCastSpell, castSpell, enemy, gameState, currentTurn, markMultiManaSpell, player, setTurnClass, spellColorsOf, spellCostHtml, spellEffectIcon, log, updateStats } from './game.js';
 
@@ -167,6 +168,7 @@ export function classCanAct(){
  * (tutoriel, duel : déroulé d'avant). `turnBound` : action qui modifie le plateau (attend le tour de plateau du joueur).
  */
 export function chooseAction(effect, opts = {}){
+    closeActionMenu();   // l'action est choisie : le menu se referme, la grille revient
     if(!decoupled()){ spendActionCharge(); return false; }
     const id = getTurnClass();
     if(id) spendClass(gameState.charge, player, id, chargeFactor());
@@ -176,6 +178,7 @@ export function chooseAction(effect, opts = {}){
 }
 /** Coup combiné (guardCombo.js) : les barres de tous les participants se vident, puis l'effet part ou entre dans la file commune. */
 export function chooseComboAction(ids, effect, info = {}){
+    closeActionMenu();
     if(!decoupled()) return false;
     ids.forEach(id => spendClass(gameState.charge, player, id, chargeFactor()));
     showSpentCharge();
@@ -501,6 +504,8 @@ function renderClassPicker(container){
     }
     renderXiuBanner(picker);
     const active = gameState.combatState === 'active';
+    syncActionMenu(active && !enemy?.isTutorialEnemy);   // actions cachées tant qu'on n'a pas touché un personnage
+    ensureCloseButton(document.getElementById('player-spells'));
     const mine = active && (currentTurn === 'player' || decoupled());   // choisir un membre à tout moment : seules ses actions attendent son chargement
     const current = getTurnClass();
     const loadout = normalizeRoster(player).loadout;
@@ -534,7 +539,10 @@ function renderClassPicker(container){
     picker._key = key;
     picker.innerHTML = html;
     picker.querySelectorAll('.class-pick').forEach(btn => bindTooltip(btn, () => showMemberTooltip(btn, btn.dataset.class), hideSpellTooltip));   // appui long / survol : équipement, altérations, Xiūxiān en cours
-    picker.querySelectorAll('.class-pick').forEach(btn => { btn.onclick = () => { if(setTurnClass(btn.dataset.class)){ createSpellButtons(); updateStats(); document.dispatchEvent(new Event('charge-changed')); } }; });
+    picker.querySelectorAll('.class-pick').forEach(btn => { btn.onclick = () => {
+        if(btn.dataset.class === getTurnClass() && document.body.classList.contains('action-menu-gated')){ toggleActionMenu(); return; }   // re-toucher le personnage choisi referme son menu
+        if(setTurnClass(btn.dataset.class)){ openActionMenu(); createSpellButtons(); updateStats(); document.dispatchEvent(new Event('charge-changed')); }
+    }; });
 }
 
 /** Données d'un membre de l'équipe pour sa barre d'action : PV, jauge de Xiūxiān (ou tours restants), état. Hou Yi : le héros ; sinon le compagnon. */

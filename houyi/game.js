@@ -78,6 +78,7 @@ import { showCombatAnimation, showStrikeAnimation } from './gameStatsTab.js';
 export * from './gameStatsTab.js';
 import { showAttributeMenu, updateLevelHud } from './gameLevelUp.js';
 export * from './gameLevelUp.js';
+import { closeActionMenu } from './actionMenu.js';
 import { updateAvailableSpells, combatSpellList, getTurnClass, usableNow, chooseComboAction, chooseAction, classCanAct, spendActionCharge, chargeFactor, decoupled, withCaster, resumeAfterBoundary, refillActionBar } from './gameSpellList.js';
 import { setupFoeGroup, targetGate, snapshotFoe, spreadAreaEffects } from './foes.js';
 import { isAreaSpell, isAreaWeapon, spellNeedsTarget } from './targeting.js';
@@ -2138,6 +2139,7 @@ export function canRaiseGuard(){
 }
 export function raisePlayerGuard(){
     if(!canRaiseGuard()) return false;
+    closeActionMenu();
     raiseGuard(player);
     actionGuard.markPlayerAction();
     playSfx('parryQi');
