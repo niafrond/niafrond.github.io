@@ -1642,3 +1642,14 @@ body.no-anim .stage-mid, body.no-anim .stage-fighter { animation: none !importan
 .attack-overlay.attack-pause { visibility: hidden; pointer-events: none; animation: none; background: none; }
 .battle-result-known-note { font-size: 0.78em; color: #2e7d32; font-weight: 700; }
 .battle-result-known-note[hidden] { display: none; }
+
+/* Coup combiné : les deux personnages côte à côte avancent ensemble, les deux armes filent vers l'ennemi. */
+.stage-combo .combo-heroes { display: flex; align-items: flex-end; gap: 4px; }
+.stage-combo .combo-hero { position: static; }
+.stage-combo .combo-hero-1 { animation-delay: .3s; }
+.stage-combo .combo-mid { display: flex; gap: 6px; animation: stage-fly-ltr .5s ease-in .3s both; }
+.stage-combo .combo-weapon { font-size: 40px; line-height: 1; }
+.stage-combo .stage-hurt { animation: stage-blink .6s steps(1) .8s 3; }
+.stage-ltr .combo-hero.stage-lunge { animation: stage-lunge-r .45s ease-in-out .15s both; }
+.stage-ltr .combo-hero-1.stage-lunge { animation-delay: .3s; }
+body.no-anim .combo-weapon, body.no-anim .combo-hero { animation: none !important; }

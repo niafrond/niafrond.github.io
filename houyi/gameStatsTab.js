@@ -239,6 +239,25 @@ export function spellStageHtml(fxHtml, isPlayerAttack, hit, dodged = false, lung
     return `<div class="spell-stage stage-${dir}${casterHero ? '' : ' stage-foe'}">${left}${gear}<div class="stage-mid">${fxHtml}</div>${right}</div>`;
 }
 
+/** Coup combiné : une seule scène, les deux personnages côte à côte (à gauche) frappent ensemble l'ennemi (à droite) ; titre « COUP COMBINÉ » et total des dégâts. */
+export function showComboAnimation({ ids, names, icons, total, crit = false }) {
+    const memberSrc = id => {
+        const m = id && id !== START_CLASS ? gameState.allies?.[id] : null;
+        return (m && gbaSprite(m.sprite, 'right')) || gbaSprite(player.class, 'right') || heroSprite(player.class) || heroSprite('assassin');
+    };
+    const key = enemy.spriteKey || enemy.id;
+    const foeSrc = gbaSprite(key, 'left') || gbaSprite(enemy.templateId, 'left') || enemySprite(key, enemy.templateId, enemy.biome);
+    const srcs = ids.map(memberSrc);
+    if(!foeSrc || srcs.some(x => !x)) { showCombatAnimation({ icon: 'sword', title: 'Coup combiné', damage: `-${total} dégâts`, target: `→ ${enemy.name}` }, true, {}); return; }
+    const img = (src, cls) => `<img class="stage-fighter ${cls}" src="${spriteUri(src)}" alt="" aria-hidden="true">`;
+    const heroes = `<div class="combo-heroes">${srcs.map((src, i) => img(src, `combo-hero combo-hero-${i} stage-lunge`)).join('')}</div>`;
+    const mid = `<div class="stage-mid combo-mid">${icons.map(i => `<span class="combo-weapon">${svgIcon(i) || i}</span>`).join('')}</div>`;
+    const stage = `<div class="spell-stage stage-ltr stage-combo">${heroes}${mid}${img(foeSrc, 'stage-right stage-hurt')}</div>`;
+    const html = stage + `<div class="attack-title">COUP COMBINÉ</div><div class="attack-damage">-${Math.floor(total)} dégâts${crit ? ' CRITIQUE !' : ''}</div><div class="attack-source">${escapeHtml(names.join(' + '))}</div><div class="attack-target">${escapeHtml('→ ' + enemy.name)}</div>`;
+    playFighterAttack(true);
+    showAttackAnimation(html, true, { autoHideMs: ATTACK_HOLD_MS * 1.3 * animationFactor() });
+}
+
 export function showCombatAnimation({ icon, title, damage = null, heal = null, source = null, target = null, projectile = null, plain = false, healTarget = null }, isPlayerAttack = true, options = {}) {
     // Les annonces de critique / blocage / parade restent affichées jusqu'au clic du joueur.
     if(options.requireClick === undefined && options.autoHideMs === undefined && /CRITIQUE|BLOQUÉ|paré/.test(String(damage ?? ''))) options = { ...options, requireClick: true };

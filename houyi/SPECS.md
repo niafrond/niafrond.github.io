@@ -1017,3 +1017,7 @@ Spécifications et journal de session de `houyi/` (entrées de la plus récente 
 - Le menu se referme dès qu'une action est choisie (arme, sort, objet, potion, coup combiné, garde) ; annuler le choix d'une cible le laisse ouvert.
 - Re-toucher le personnage déjà choisi, ou le bouton « ✕ Fermer » en tête du menu, referme le menu sans agir.
 - Paysage et tutoriel : affichage inchangé. Module `actionMenu.js` (classes `action-menu-gated` / `action-menu-open` sur `<body>`), règles dans `style-hud.css`.
+
+### Coup combiné : animation unique
+
+- Les deux coups sont résolus ensemble puis montrés dans **une seule scène** (`showComboAnimation`, `gameStatsTab.js`) : les deux personnages côte à côte avancent et frappent l'ennemi, les deux armes filent vers lui, titre « COUP COMBINÉ » et total des dégâts (critique signalé). Avant, la 2ᵉ animation écrasait la 1ʳᵉ et le coup semblait sans effet.
