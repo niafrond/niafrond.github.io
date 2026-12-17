@@ -74,10 +74,11 @@ export { createWeaponButton, discardInventoryItem, equipGear, equipWeapon, getLe
 import { allSpells as spellsCatalog } from "./spells.js";
 import { _activeCounters, log, logActiveAction, saveUpdate, updateEnemySpells, updateStats } from './gameHud.js';
 export * from './gameHud.js';
-import { showCombatAnimation, showStrikeAnimation } from './gameStatsTab.js';
+import { showCombatAnimation, showStrikeAnimation, showComboAnimation } from './gameStatsTab.js';
 export * from './gameStatsTab.js';
 import { showAttributeMenu, updateLevelHud } from './gameLevelUp.js';
 export * from './gameLevelUp.js';
+import { closeActionMenu } from './actionMenu.js';
 import { updateAvailableSpells, combatSpellList, getTurnClass, usableNow, chooseComboAction, chooseAction, classCanAct, spendActionCharge, chargeFactor, decoupled, withCaster, resumeAfterBoundary, refillActionBar } from './gameSpellList.js';
 import { setupFoeGroup, targetGate, snapshotFoe, spreadAreaEffects } from './foes.js';
 import { isAreaSpell, isAreaWeapon, spellNeedsTarget } from './targeting.js';
@@ -2138,6 +2139,7 @@ export function canRaiseGuard(){
 }
 export function raisePlayerGuard(){
     if(!canRaiseGuard()) return false;
+    closeActionMenu();
     raiseGuard(player);
     actionGuard.markPlayerAction();
     playSfx('parryQi');
@@ -2166,18 +2168,21 @@ export function useComboAttack(){
     const members = pair.map(m => ({ id: m.id, weapon: memberWeapon(m.id), ally: m.id === 'assassin' ? null : gameState.allies?.[m.id] }));
     const names = members.map(m => m.ally?.name || player.name || 'Hou Yi');
     logActiveAction(`lance un coup combiné avec ${names[1]} (${COMBO_PCT} % des dégâts, barres vidées)`);
-    const strike = i => { if(gameState.combatState === 'active' && enemy.hp > 0) strikeWithWeapon(members[i].weapon, { ally: members[i].ally, pct: COMBO_PCT }); };
     chooseComboAction(members.map(m => m.id), () => {
         playSfx('spellCast', { isPlayer: true });
         log(`Coup combiné de ${names.join(' et ')} !`);
-        strike(0);
-        setTimeout(() => { strike(1); tutorialCallbacks.onWeaponUsed?.(); endAction(); }, 700 * animationFactor());
+        // Les deux coups sont résolus ensemble puis montrés dans UNE scène : les deux personnages côte à côte frappent l'ennemi.
+        const hits = members.map(m => (gameState.combatState === 'active' && enemy.hp > 0 ? strikeWithWeapon(m.weapon, { ally: m.ally, pct: COMBO_PCT, silent: true }) : null));
+        const done = hits.filter(Boolean);
+        if(done.length) showComboAnimation({ ids: members.map(m => m.id), names, icons: done.map(h => h.icon), total: done.reduce((n, h) => n + h.dmg, 0), crit: done.some(h => h.crit) });
+        tutorialCallbacks.onWeaponUsed?.();
+        endAction();
     }, { name: 'Coup combiné', damage: comboDamage(pair), caster: names.join(' + '), casterId: pair[0].id, target: enemy?.name });
     return true;
 }
 
 // Coup d'arme du joueur sur l'ennemi (dégâts, critique, vol de vie, animation) ; ne consomme ni PA ni tour.
-function strikeWithWeapon(weapon, { free = false, ally = null, pct = 100, nonLethal = false } = {}){
+function strikeWithWeapon(weapon, { free = false, ally = null, pct = 100, nonLethal = false, silent = false } = {}){
     const who = ally || player;   // l'attaquant : Hou Yi ou le compagnon qui manie l'arme
     let dmg = Math.max(1, Math.round(weapon.damage * pct / 100));   // `pct` : attaque partielle (Xiūxiān de Hou Yi : 50 %)
     const biomeBonus = weaponBiomeBonus(weapon, enemy.biome);
@@ -2223,8 +2228,9 @@ function strikeWithWeapon(weapon, { free = false, ally = null, pct = 100, nonLet
 
     const icon = getWeaponIcon(weapon.type, weapon.rarity);
 
-    showStrikeAnimation({ icon, title: weapon.name, target: `→ ${enemy.name}`, projectile: weapon.type === 'bow' ? 'arrow' : 'melee' }, strike, true, dmg);
+    if(!silent) showStrikeAnimation({ icon, title: weapon.name, target: `→ ${enemy.name}`, projectile: weapon.type === 'bow' ? 'arrow' : 'melee' }, strike, true, dmg);   // `silent` : coup combiné, une seule animation pour les deux
     log(`${icon} ${ally ? escapeHtml(ally.name) + ' utilise' : 'Vous utilisez'} ${weapon.name}${free ? ' gratuitement' : ''} et inflig${ally ? 'e' : 'ez'} ${dmg} dégâts.${isCrit ? ' Coup critique !' : ''}${strike.unblockable ? ' Coup inblocable !' : ''}${blockText ? ` L'ennemi ${blockText === 'BLOQUÉ !' ? 'bloque le coup' : 'pare le coup'}.` : ''}`);
+    return { dmg, crit: isCrit, icon };
 }
 
 

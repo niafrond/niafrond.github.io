@@ -1339,3 +1339,14 @@ body.no-anim #enemy-stats.active-turn, body.fx-low #enemy-stats.active-turn { an
 .combo-btn.combo-ready { box-shadow: 0 0 0 2px #f2c14e inset; animation: comboPulse 1.2s ease-in-out infinite; }
 @keyframes comboPulse { 50% { box-shadow: 0 0 0 2px #f2c14e inset, 0 0 8px 2px rgba(242,193,78,.7); } }
 @media (prefers-reduced-motion: reduce) { .combo-btn.combo-ready { animation: none; } }
+
+/* Menu d'actions à la demande (actionMenu.js), portrait : par défaut seule la grille est visible ; toucher un personnage ouvre ses actions À LA PLACE de la grille,
+   et l'action choisie referme le menu. Paysage : colonnes latérales inchangées. */
+.action-menu-close { display: none; }
+@media (orientation: portrait) {
+    body.action-menu-gated:not(.action-menu-open) #spells-container { display: none !important; }
+    body.action-menu-gated.action-menu-open #board { display: none !important; }
+    body.action-menu-gated.action-menu-open #spells-container { display: flex !important; }
+    body.action-menu-gated.action-menu-open .action-menu-close { display: block; grid-column: 1 / -1; order: -2; width: 100%; box-sizing: border-box; padding: 6px 10px; font: inherit; font-weight: 800; border-radius: 6px; cursor: pointer; }
+    body.action-menu-gated.action-menu-open.target-actions-on .action-menu-close { display: none; }
+}
