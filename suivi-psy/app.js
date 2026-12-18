@@ -20,7 +20,20 @@ const IND = {
   s: { title: 'Sommeil', ask: 'Cette nuit, tu as dormi…', labels: L5('Moins de 5 h', '5 à 6 h', '6 à 7 h', '7 à 8 h', 'Plus de 8 h'), hours: [4.5, 5.5, 6.5, 7.5, 8.5], c: '--slp', t: '--w3', pal: 'pos' },
   q: { ask: 'Et c’était un sommeil…', labels: ['Agité', 'Moyen', 'Réparateur'] }
 };
-const CAT_ORDER = ['a', 'r', 't', 'd', 'f', 'g', 'm', 'p', 'e', 'v', 'i', 's'];
+Object.assign(IND, {
+  o: { title: 'Moral', ask: 'Ton moral et ta confiance en l’avenir ?', labels: L5('Très bas', 'Bas', 'Moyen', 'Bon', 'Très bon'), c: '--drv', t: '--w1', pal: 'pos' },
+  x: { title: 'Idées sombres', ask: 'As-tu eu des pensées sombres aujourd’hui ?', labels: L5('Aucune', 'Furtives', 'Présentes', 'Fréquentes', 'Envahissantes'), c: '--slp', t: '--w3', pal: 'neg' },
+  u: { title: 'Impulsivité', ask: 'Achats, décisions rapides, prises de risque ?', labels: L5('Aucune', 'Un peu', 'Moyenne', 'Forte', 'Très forte'), c: '--anx', t: '--w5', pal: 'neg' },
+  c: { title: 'Niveau d’activité', ask: 'Ton niveau d’activité et de projets ?', labels: L5('Très ralenti', 'Ralenti', 'Habituel', 'Très actif', 'Débordant'), c: '--sky', t: '--w2', pal: 'mid' },
+  h: { title: 'Vie sociale', ask: 'Ta vie sociale aujourd’hui ?', labels: L5('Isolement', 'Retrait', 'Habituelle', 'Très sociable', 'Besoin excessif'), c: '--pink', t: '--w5', pal: 'mid' },
+  l: { title: 'Relations', ask: 'Tes relations avec les autres ?', labels: L5('Très sereines', 'Sereines', 'Moyennes', 'Tendues', 'Conflictuelles'), c: '--anx', t: '--w4', pal: 'neg' },
+  z: { title: 'Estime de soi', ask: 'Comment tu te vois aujourd’hui ?', labels: L5('Très bas', 'Bas', 'Stable', 'Haut', 'Excessif'), c: '--slp', t: '--w3', pal: 'mid' },
+  y: { title: 'Appétit', ask: 'Ton appétit aujourd’hui ?', labels: L5('Très diminué', 'Diminué', 'Habituel', 'Augmenté', 'Très augmenté'), c: '--drv', t: '--w1', pal: 'mid' },
+  k: { title: 'Consommations', ask: 'Alcool, substances, excitants ?', labels: L5('Aucune', 'Très peu', 'Modérées', 'Importantes', 'Excessives'), c: '--sky', t: '--w2', pal: 'neg' }
+});
+const CORE = ['a', 'r', 't', 'd', 'f', 'g', 'm', 'p', 'e', 'v', 'i', 's'];
+const EXTRA = ['o', 'x', 'u', 'c', 'h', 'z', 'y', 'l', 'k'];
+const CAT_ORDER = ['a', 'r', 't', 'd', 'f', 'g', 'm', 'p', 'e', 'v', 'i', ...EXTRA, 's'];
 const THEMES = [
   { id: 'anx', title: 'Mon anxiété', desc: 'Inquiétudes, pensées qui tournent, tensions dans le corps', ind: ['a', 'r', 't', 's'], t: '--w4' },
   { id: 'foc', title: 'Ma concentration', desc: 'Se mettre aux tâches, rester concentré, agitation intérieure', ind: ['d', 'f', 'g', 's'], t: '--w1' },
@@ -185,6 +198,7 @@ function opts(k, sel, key) {
 }
 
 
+const CARE = `<article class="card care" role="note"><h3>Merci de l’avoir noté</h3><p>Si tu as envie de disparaître ou de te faire du mal, tu n’es pas seul·e. Appelle le <a href="tel:3114">3114</a> (gratuit, 24 h/24, 7 j/7). En cas de danger immédiat : <a href="tel:15">15</a> ou <a href="tel:112">112</a>. Parles-en aussi à ton psy dès que possible.</p></article>`;
 const cs = k => `--c:var(${IND[k].c});--t:var(${IND[k].t})`;
 const PROMPTS = ['Qu’est-ce qui t’a fait sourire aujourd’hui ?', 'Qu’est-ce qui t’a pesé aujourd’hui ?', 'De quoi aurais-tu besoin en ce moment ?', 'Une petite victoire à noter ?', 'Qu’est-ce qui t’a aidé à tenir ?'];
 let pi = Math.floor(Date.now() / 864e5) % PROMPTS.length;
@@ -248,7 +262,7 @@ function renderToday() {
       <button class="icon-btn" id="next" aria-label="Jour suivant" ${isToday ? 'disabled' : ''}><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
     </div>
     ${inds.map(k => k === 's' ? `<article class="card metric" data-k="s" style="${cs('s')}"><p class="ask">${IND.s.ask}</p>${opts('s', e.s == null ? -1 : e.s, 's')}
-      <p class="ask sub">${IND.q.ask}</p>${opts('q', e.q == null ? -1 : e.q, 'q')}</article>` : `<article class="card metric" data-k="${k}" style="${cs(k)}"><p class="ask">${IND[k].ask}</p>${opts(k, e[k] == null ? -1 : e[k] - 1, k)}</article>`).join('')}
+      <p class="ask sub">${IND.q.ask}</p>${opts('q', e.q == null ? -1 : e.q, 'q')}</article>` : `<article class="card metric" data-k="${k}" style="${cs(k)}"><p class="ask">${IND[k].ask}</p>${opts(k, e[k] == null ? -1 : e[k] - 1, k)}</article>${k === 'x' && e.x >= 3 ? CARE : ''}`).join('')}
     <article class="card"><h3 class="section-title">Repères du jour (facultatif)</h3>
       <div class="chips" id="chips">${allTags.map(t => `<button type="button" class="chip" aria-pressed="${(e.tags || []).includes(t)}" data-tag="${esc(t)}">${esc(t)}</button>`).join('')}<button type="button" class="chip add" id="addtag">+ Ajouter</button></div></article>
     <article class="card"><h3 class="section-title">Journal (facultatif)</h3>
@@ -360,7 +374,7 @@ function insight() {
   const good = rows.filter(e => e.s >= 3), poor = rows.filter(e => e.s <= 1);
   if (good.length < 3 || poor.length < 3) return '';
   const m = (r, k) => mean(r.filter(e => e[k] != null).map(e => e[k]));
-  const out = myInd().filter(k => k !== 's').map(k => ({ k, g: m(good, k), p: m(poor, k) })).filter(o => o.g != null && o.p != null && Math.abs(o.g - o.p) >= 0.6)
+  const out = myInd().filter(k => k !== 's' && k !== 'x').map(k => ({ k, g: m(good, k), p: m(poor, k) })).filter(o => o.g != null && o.p != null && Math.abs(o.g - o.p) >= 0.6)
     .sort((x, y) => Math.abs(y.g - y.p) - Math.abs(x.g - x.p)).slice(0, 2);
   if (!out.length) return '';
   const txt = out.map(o => `« ${IND[o.k].title.toLowerCase()} » est en moyenne plus ${o.g > o.p ? 'haut' : 'bas'} (${num(o.g)} contre ${num(o.p)} sur 5)`).join(' ; ');
@@ -509,11 +523,29 @@ function toast(msg, label, fn) {
 /* ---------- Onboarding : choisir ce que l'on veut suivre, sans nommer de trouble ---------- */
 let ob = null;
 function startOnboarding(editing) {
-  ob = { step: editing ? 2 : 1, themes: new Set(), ind: new Set(editing ? myInd() : []), editing: !!editing, rem: { noon: { on: true, t: '12:30' }, eve: { on: true, t: '20:00' } } };
+  ob = { step: editing ? 2 : 1, themes: new Set(), ind: new Set(editing ? myInd() : []), editing: !!editing, showAll: false, sugg: false, rem: { noon: { on: true, t: '12:30' }, eve: { on: true, t: '20:00' } } };
   route();
+}
+function obHints() {
+  const has = k => ob.ind.has(k);
+  return {
+    bip: ob.themes.has('hb') || ['m', 'e', 'v', 'i'].filter(has).length >= 3,
+    dep: ob.themes.has('mor') || ['m', 'p', 'e'].filter(has).length >= 3
+  };
+}
+const obRows = keys => keys.map(k => `<button type="button" class="ind-row" data-k="${k}" style="--t:var(${IND[k].t})" aria-pressed="${ob.ind.has(k)}"><span class="tick">✓</span><div><b>${IND[k].title}</b><small>${esc(IND[k].ask)}</small>${k === 'x' ? '<small>Question sensible. Si ta réponse est difficile, l’app te donne des numéros d’aide.</small>' : ''}</div></button>`).join('');
+function obFinal(n, onlySleep, showRem) {
+  return `${showRem && !ob.editing ? `<h3 class="section-title" style="margin:8px 0 0">Rappels</h3><div class="card">${remHtml(ob.rem, 'ob')}<p class="hint" style="margin-top:8px">Une notification te rappelle de saisir tes réponses. Modifiable plus tard dans le Journal.</p></div>` : ''}
+    <button class="btn main" id="ogo" ${n && !onlySleep ? '' : 'disabled'}>${ob.editing ? 'Enregistrer' : 'Commencer'}</button>`;
+}
+function obFinish() {
+  state.profile = { ind: CAT_ORDER.filter(k => ob.ind.has(k)) };
+  if (!ob.editing) { const r = $('ob-noon-on') ? readRem('ob') : ob.rem; Object.assign(state.reminders, r); state.reminders.last = {}; if (r.noon.on || r.eve.on) askNotif(); }
+  save(); ob = null; location.hash = '#today'; route();
 }
 function renderOnboarding() {
   const el = $('view-onboard');
+  const keepRem = () => { if ($('ob-noon-on')) ob.rem = readRem('ob'); };
   if (ob.step === 1) {
     el.innerHTML = `<div class="onb"><h2>Bienvenue. Qu’est-ce que tu aimerais mieux comprendre de toi ?</h2>
       <p class="lead">Choisis ce qui te parle, autant que tu veux. Tu pourras changer à tout moment.</p>
@@ -523,28 +555,46 @@ function renderOnboarding() {
     el.querySelectorAll('.theme').forEach(b => b.onclick = () => { const id = b.dataset.t; ob.themes.has(id) ? ob.themes.delete(id) : ob.themes.add(id); renderOnboarding(); });
     $('onext').onclick = () => {
       ob.ind = new Set(); THEMES.filter(t => ob.themes.has(t.id)).forEach(t => t.ind.forEach(k => ob.ind.add(k)));
-      ob.step = 2; renderOnboarding(); window.scrollTo(0, 0);
+      ob.sugg = false; ob.step = 2; renderOnboarding(); window.scrollTo(0, 0);
     };
-  } else {
-    const n = ob.ind.size, onlySleep = [...ob.ind].every(k => k === 's');
+    return;
+  }
+  const n = ob.ind.size, onlySleep = [...ob.ind].every(k => k === 's');
+  const bindRows = () => el.querySelectorAll('.ind-row').forEach(b => b.onclick = () => { const k = b.dataset.k; keepRem(); ob.ind.has(k) ? ob.ind.delete(k) : ob.ind.add(k); renderOnboarding(); });
+  const goBack = () => { keepRem(); if (ob.step === 3) { ob.step = 2; renderOnboarding(); } else if (ob.editing) { ob = null; location.hash = '#log'; route(); } else { ob.step = 1; renderOnboarding(); } window.scrollTo(0, 0); };
+  if (ob.step === 2) {
+    const { bip, dep } = ob.editing ? { bip: false, dep: false } : obHints(), more = bip || dep;
+    const keys = ob.editing || ob.showAll ? CORE : CORE.filter(k => ob.ind.has(k));
     el.innerHTML = `<div class="onb"><h2>Tes questions du jour</h2>
-      <p class="lead">${n} question${n > 1 ? 's' : ''} sélectionnée${n > 1 ? 's' : ''}. Entre 4 et 6, ça se fait en moins d’une minute. Décoche ou ajoute ce que tu veux.</p>
-      ${CAT_ORDER.map(k => `<button type="button" class="ind-row" data-k="${k}" style="--t:var(${IND[k].t})" aria-pressed="${ob.ind.has(k)}"><span class="tick">✓</span><div><b>${IND[k].title}</b><small>${esc(IND[k].ask)}</small></div></button>`).join('')}
-      ${ob.editing ? '' : `<h3 class="section-title" style="margin:8px 0 0">Rappels</h3><div class="card">${remHtml(ob.rem, 'ob')}<p class="hint" style="margin-top:8px">Une notification te rappelle de saisir tes réponses. Modifiable plus tard dans le Journal.</p></div>`}
-      <button class="btn main" id="ogo" ${n && !onlySleep ? '' : 'disabled'}>${ob.editing ? 'Enregistrer' : 'Commencer'}</button>
+      <p class="lead">${n} question${n > 1 ? 's' : ''} sélectionnée${n > 1 ? 's' : ''}. ${n > 8 ? 'Ça fait beaucoup : garde l’essentiel pour que ça reste rapide.' : 'Entre 4 et 6, ça se fait en moins d’une minute.'} Décoche ou ajoute ce que tu veux.</p>
+      ${obRows(keys)}
+      ${ob.editing ? '' : `<button class="linkbtn" id="oall" style="align-self:center">${ob.showAll ? 'Masquer les autres questions' : 'Voir d’autres questions'}</button>`}
+      ${more ? `<button class="btn main" id="omore" ${n && !onlySleep ? '' : 'disabled'}>Continuer</button><button class="linkbtn" id="oskip" style="align-self:center" ${n && !onlySleep ? '' : 'disabled'}>Commencer sans questions complémentaires</button>`
+             : `${obFinal(n, onlySleep, true)}<button class="linkbtn" id="omore" style="align-self:center">Questions complémentaires</button>`}
       <button class="linkbtn" id="oback" style="align-self:center">${ob.editing ? 'Annuler' : 'Retour'}</button></div>`;
-    el.querySelectorAll('.ind-row').forEach(b => b.onclick = () => { const k = b.dataset.k; if (!ob.editing) ob.rem = readRem('ob'); ob.ind.has(k) ? ob.ind.delete(k) : ob.ind.add(k); renderOnboarding(); });
-    $('oback').onclick = () => { if (ob.editing) { ob = null; location.hash = '#log'; route(); } else { ob.step = 1; renderOnboarding(); } };
-    $('ogo').onclick = () => {
-      state.profile = { ind: CAT_ORDER.filter(k => ob.ind.has(k)) };
-      if (!ob.editing) { const r = readRem('ob'); Object.assign(state.reminders, r); state.reminders.last = {}; if (r.noon.on || r.eve.on) askNotif(); }
-      save(); ob = null; location.hash = '#today'; route(); };
+    bindRows();
+    if ($('oall')) $('oall').onclick = () => { keepRem(); ob.showAll = !ob.showAll; renderOnboarding(); };
+    $('omore').onclick = () => {
+      keepRem();
+      if (more && !ob.sugg) { const s = new Set(); if (bip) ['u', 'c', 'z', 'h'].forEach(k => s.add(k)); if (dep) ['o', 'z', 'h', 'y'].forEach(k => s.add(k)); s.forEach(k => ob.ind.add(k)); ob.sugg = true; }
+      ob.step = 3; renderOnboarding(); window.scrollTo(0, 0);
+    };
+    if ($('oskip')) $('oskip').onclick = obFinish;
+    if ($('ogo')) $('ogo').onclick = obFinish;
+    $('oback').onclick = goBack;
+  } else {
+    el.innerHTML = `<div class="onb"><h2>Pour affiner (facultatif)</h2>
+      <p class="lead">Ces questions aident à repérer des variations plus fines au fil des jours. Coche seulement ce qui te parle : moins il y en a, plus c’est rapide.</p>
+      ${obRows(EXTRA)}
+      ${obFinal(n, onlySleep, true)}
+      <button class="linkbtn" id="oback" style="align-self:center">Retour</button></div>`;
+    bindRows(); $('ogo').onclick = obFinish; $('oback').onclick = goBack;
   }
 }
 
 /* ---------- Routage ---------- */
 function route() {
-  if (!state.profile && !ob) ob = { step: 1, themes: new Set(), ind: new Set(), editing: false, rem: { noon: { on: true, t: '12:30' }, eve: { on: true, t: '20:00' } } };
+  if (!state.profile && !ob) ob = { step: 1, themes: new Set(), ind: new Set(), editing: false, showAll: false, sugg: false, rem: { noon: { on: true, t: '12:30' }, eve: { on: true, t: '20:00' } } };
   const onboarding = !!ob;
   document.querySelector('.tabs').hidden = onboarding;
   $('view-onboard').hidden = !onboarding;

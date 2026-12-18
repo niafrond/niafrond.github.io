@@ -284,3 +284,9 @@ textarea { background: #fff; border-color: transparent; }
 .priv-head p, .priv-msg { margin: 2px 0 0; font-size: .84rem; color: rgba(255,255,255,.82); }
 .priv .btn { align-self: flex-start; background: #fff; color: #231f2e; }
 .priv textarea { background: rgba(255,255,255,.96); color: #231f2e; min-height: 110px; }
+
+/* Soutien en cas d'idées sombres */
+.card.care.care { background: #fff; border: 2px solid var(--sky); }
+.care h3 { margin: 0 0 4px; font: 800 1.05rem var(--display); }
+.care p { margin: 0; font-size: .92rem; }
+.care a { color: var(--ink); font-weight: 800; }
