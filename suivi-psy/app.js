@@ -20,7 +20,20 @@ const IND = {
   s: { title: 'Sommeil', ask: 'Cette nuit, tu as dormi…', labels: L5('Moins de 5 h', '5 à 6 h', '6 à 7 h', '7 à 8 h', 'Plus de 8 h'), hours: [4.5, 5.5, 6.5, 7.5, 8.5], c: '--slp', t: '--w3', pal: 'pos' },
   q: { ask: 'Et c’était un sommeil…', labels: ['Agité', 'Moyen', 'Réparateur'] }
 };
-const CAT_ORDER = ['a', 'r', 't', 'd', 'f', 'g', 'm', 'p', 'e', 'v', 'i', 's'];
+Object.assign(IND, {
+  o: { title: 'Moral', ask: 'Ton moral et ta confiance en l’avenir ?', labels: L5('Très bas', 'Bas', 'Moyen', 'Bon', 'Très bon'), c: '--drv', t: '--w1', pal: 'pos' },
+  x: { title: 'Idées sombres', ask: 'As-tu eu des pensées sombres aujourd’hui ?', labels: L5('Aucune', 'Furtives', 'Présentes', 'Fréquentes', 'Envahissantes'), c: '--slp', t: '--w3', pal: 'neg' },
+  u: { title: 'Impulsivité', ask: 'Achats, décisions rapides, prises de risque ?', labels: L5('Aucune', 'Un peu', 'Moyenne', 'Forte', 'Très forte'), c: '--anx', t: '--w5', pal: 'neg' },
+  c: { title: 'Niveau d’activité', ask: 'Ton niveau d’activité et de projets ?', labels: L5('Très ralenti', 'Ralenti', 'Habituel', 'Très actif', 'Débordant'), c: '--sky', t: '--w2', pal: 'mid' },
+  h: { title: 'Vie sociale', ask: 'Ta vie sociale aujourd’hui ?', labels: L5('Isolement', 'Retrait', 'Habituelle', 'Très sociable', 'Besoin excessif'), c: '--pink', t: '--w5', pal: 'mid' },
+  l: { title: 'Relations', ask: 'Tes relations avec les autres ?', labels: L5('Très sereines', 'Sereines', 'Moyennes', 'Tendues', 'Conflictuelles'), c: '--anx', t: '--w4', pal: 'neg' },
+  z: { title: 'Estime de soi', ask: 'Comment tu te vois aujourd’hui ?', labels: L5('Très bas', 'Bas', 'Stable', 'Haut', 'Excessif'), c: '--slp', t: '--w3', pal: 'mid' },
+  y: { title: 'Appétit', ask: 'Ton appétit aujourd’hui ?', labels: L5('Très diminué', 'Diminué', 'Habituel', 'Augmenté', 'Très augmenté'), c: '--drv', t: '--w1', pal: 'mid' },
+  k: { title: 'Consommations', ask: 'Alcool, substances, excitants ?', labels: L5('Aucune', 'Très peu', 'Modérées', 'Importantes', 'Excessives'), c: '--sky', t: '--w2', pal: 'neg' }
+});
+const CORE = ['a', 'r', 't', 'd', 'f', 'g', 'm', 'p', 'e', 'v', 'i', 's'];
+const EXTRA = ['o', 'x', 'u', 'c', 'h', 'z', 'y', 'l', 'k'];
+const CAT_ORDER = ['a', 'r', 't', 'd', 'f', 'g', 'm', 'p', 'e', 'v', 'i', ...EXTRA, 's'];
 const THEMES = [
   { id: 'anx', title: 'Mon anxiété', desc: 'Inquiétudes, pensées qui tournent, tensions dans le corps', ind: ['a', 'r', 't', 's'], t: '--w4' },
   { id: 'foc', title: 'Ma concentration', desc: 'Se mettre aux tâches, rester concentré, agitation intérieure', ind: ['d', 'f', 'g', 's'], t: '--w1' },
@@ -38,9 +51,9 @@ const myInd = () => CAT_ORDER.filter(k => (state.profile ? state.profile.ind : D
 /* ---------- Données ---------- */
 const DEF_REM = () => ({ noon: { on: false, t: '12:30' }, eve: { on: false, t: '20:00' }, last: {} });
 let state = load();
-function blank() { return { entries: {}, tags: [], profile: null, reminders: DEF_REM() }; }
+function blank() { return { entries: {}, tags: [], profile: null, reminders: DEF_REM(), priv: {}, lock: null }; }
 function load() {
-  try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && o.entries) return { entries: o.entries, tags: o.tags || [], profile: o.profile || (Object.keys(o.entries).length ? { ind: DEFAULT_IND } : null), reminders: Object.assign(DEF_REM(), o.reminders || {}) }; } catch (e) {}
+  try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && o.entries) return { entries: o.entries, tags: o.tags || [], profile: o.profile || (Object.keys(o.entries).length ? { ind: DEFAULT_IND } : null), reminders: Object.assign(DEF_REM(), o.reminders || {}), priv: o.priv || {}, lock: o.lock || null }; } catch (e) {}
   return blank();
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); return true; } catch (e) { return false; } }
@@ -109,6 +122,71 @@ function readRem(ids) {
   return { noon: { on: g('noon-on').checked, t: g('noon-t').value || '12:30' }, eve: { on: g('eve-on').checked, t: g('eve-t').value || '20:00' } };
 }
 
+
+/* ---------- Notes privées : chiffrées, lisibles seulement après déverrouillage du téléphone (WebAuthn) ---------- */
+let unlocked = false, idleT = null, privCache = {}, privSaving = Promise.resolve();
+const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const idb = () => new Promise((res, rej) => { const r = indexedDB.open('suivi-psy-keys', 1); r.onupgradeneeded = () => r.result.createObjectStore('k'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+async function idbOp(mode, fn) { const db = await idb(); return new Promise((res, rej) => { const tx = db.transaction('k', mode); const rq = fn(tx.objectStore('k')); tx.oncomplete = () => res(rq && rq.result); tx.onerror = () => rej(tx.error); }); }
+async function cryptoKey() {
+  let k = await idbOp('readonly', s => s.get('main'));
+  if (!k) { k = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']); await idbOp('readwrite', s => s.put(k, 'main')); }
+  return k;
+}
+async function encText(text) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await cryptoKey(), new TextEncoder().encode(text));
+  return { iv: b64(iv), ct: b64(ct) };
+}
+async function decText(o) {
+  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(o.iv) }, await cryptoKey(), unb64(o.ct));
+  return new TextDecoder().decode(pt);
+}
+const rnd = n => crypto.getRandomValues(new Uint8Array(n));
+const lockSupported = () => !!(window.PublicKeyCredential && window.isSecureContext && crypto.subtle && window.indexedDB);
+async function enrollLock() {
+  const cred = await navigator.credentials.create({ publicKey: { challenge: rnd(32), rp: { name: 'Suivi psy' }, user: { id: rnd(16), name: 'suivi-psy', displayName: 'Suivi psy' },
+    pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }], timeout: 60000,
+    authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' } } });
+  state.lock = { id: b64(cred.rawId) }; save();
+}
+async function unlockNow() {
+  await navigator.credentials.get({ publicKey: { challenge: rnd(32), allowCredentials: [{ type: 'public-key', id: unb64(state.lock.id) }], userVerification: 'required', timeout: 60000 } });
+  unlocked = true; bumpIdle();
+}
+function bumpIdle() { clearTimeout(idleT); if (unlocked) idleT = setTimeout(() => lockNow(true), 3 * 60 * 1000); }
+function lockNow(render) {
+  unlocked = false; privCache = {}; clearTimeout(idleT);
+  if (render) privSaving.then(() => { if (!ob && $('view-today') && !$('view-today').hidden) renderToday(); });
+}
+const LOCK_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+function privCard() {
+  const head = `<div class="priv-head">${LOCK_SVG}<div><h3>Note privée</h3><p>Jamais dans le PDF ni dans l’export. Lisible seulement après déverrouillage du téléphone.</p></div></div>`;
+  if (!lockSupported()) return `<article class="card priv" id="privcard">${head}<p class="priv-msg">Indisponible ici : il faut ouvrir l’app en https dans un navigateur qui gère le verrouillage du téléphone.</p></article>`;
+  if (!state.lock) return `<article class="card priv" id="privcard">${head}<button class="btn" id="privon">Activer avec le verrouillage du téléphone</button></article>`;
+  if (!unlocked) return `<article class="card priv" id="privcard">${head}<p class="priv-msg">${state.priv[cur] ? 'Une note privée existe pour ce jour.' : 'Verrouillée.'}</p><button class="btn" id="privunlock">Déverrouiller</button></article>`;
+  return `<article class="card priv" id="privcard">${head}<textarea id="privnote" aria-label="Note privée" placeholder="Ce que tu écris ici reste pour toi seul·e." disabled></textarea>
+    <div class="data-actions" style="margin-top:10px"><button class="btn" id="privlock">Verrouiller</button></div></article>`;
+}
+async function bindPriv() {
+  const day = cur, guard = fn => async () => { try { await fn(); } catch (e) { toast(e && e.name === 'NotAllowedError' ? 'Déverrouillage annulé' : 'Verrouillage du téléphone indisponible'); } };
+  if ($('privon')) $('privon').onclick = guard(async () => { await enrollLock(); await unlockNow(); renderToday(); });
+  if ($('privunlock')) $('privunlock').onclick = guard(async () => { await unlockNow(); renderToday(); });
+  if ($('privlock')) $('privlock').onclick = () => lockNow(true);
+  const ta = $('privnote'); if (!ta) return;
+  try { if (privCache[day] === undefined) privCache[day] = state.priv[day] ? await decText(state.priv[day]) : ''; } catch (e) { privCache[day] = ''; toast('Impossible de relire cette note sur cet appareil'); }
+  if (cur !== day || !$('privnote')) return;
+  ta.value = privCache[day]; ta.disabled = false;
+  const flush = () => {
+    const txt = privCache[day]; if (txt == null) return;
+    privSaving = privSaving.then(async () => { if (!txt.trim()) delete state.priv[day]; else state.priv[day] = await encText(txt); save(); }).catch(() => {});
+  };
+  let t;
+  ta.oninput = () => { privCache[day] = ta.value; bumpIdle(); clearTimeout(t); t = setTimeout(flush, 500); };
+  ta.onblur = () => { clearTimeout(t); flush(); };
+}
+
 /* ---------- Vue Jour ---------- */
 let cur = todayIso();
 const $ = id => document.getElementById(id);
@@ -120,6 +198,7 @@ function opts(k, sel, key) {
 }
 
 
+const CARE = `<article class="card care" role="note"><h3>Merci de l’avoir noté</h3><p>Si tu as envie de disparaître ou de te faire du mal, tu n’es pas seul·e. Appelle le <a href="tel:3114">3114</a> (gratuit, 24 h/24, 7 j/7). En cas de danger immédiat : <a href="tel:15">15</a> ou <a href="tel:112">112</a>. Parles-en aussi à ton psy dès que possible.</p></article>`;
 const cs = k => `--c:var(${IND[k].c});--t:var(${IND[k].t})`;
 const PROMPTS = ['Qu’est-ce qui t’a fait sourire aujourd’hui ?', 'Qu’est-ce qui t’a pesé aujourd’hui ?', 'De quoi aurais-tu besoin en ce moment ?', 'Une petite victoire à noter ?', 'Qu’est-ce qui t’a aidé à tenir ?'];
 let pi = Math.floor(Date.now() / 864e5) % PROMPTS.length;
@@ -183,13 +262,14 @@ function renderToday() {
       <button class="icon-btn" id="next" aria-label="Jour suivant" ${isToday ? 'disabled' : ''}><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
     </div>
     ${inds.map(k => k === 's' ? `<article class="card metric" data-k="s" style="${cs('s')}"><p class="ask">${IND.s.ask}</p>${opts('s', e.s == null ? -1 : e.s, 's')}
-      <p class="ask sub">${IND.q.ask}</p>${opts('q', e.q == null ? -1 : e.q, 'q')}</article>` : `<article class="card metric" data-k="${k}" style="${cs(k)}"><p class="ask">${IND[k].ask}</p>${opts(k, e[k] == null ? -1 : e[k] - 1, k)}</article>`).join('')}
+      <p class="ask sub">${IND.q.ask}</p>${opts('q', e.q == null ? -1 : e.q, 'q')}</article>` : `<article class="card metric" data-k="${k}" style="${cs(k)}"><p class="ask">${IND[k].ask}</p>${opts(k, e[k] == null ? -1 : e[k] - 1, k)}</article>${k === 'x' && e.x >= 3 ? CARE : ''}`).join('')}
     <article class="card"><h3 class="section-title">Repères du jour (facultatif)</h3>
       <div class="chips" id="chips">${allTags.map(t => `<button type="button" class="chip" aria-pressed="${(e.tags || []).includes(t)}" data-tag="${esc(t)}">${esc(t)}</button>`).join('')}<button type="button" class="chip add" id="addtag">+ Ajouter</button></div></article>
     <article class="card"><h3 class="section-title">Journal (facultatif)</h3>
       <div class="prompt-row"><p class="ask" id="prompt">${esc(PROMPTS[pi])}</p><button type="button" class="linkbtn" id="nextq">Autre question</button></div>
       <textarea id="note" aria-label="Note du jour" placeholder="Quelques mots suffisent, ou ce que tu veux dire à ton psy…">${esc(e.note || '')}</textarea>
-      <p class="saved" id="saved">Enregistré uniquement sur cet appareil</p></article>`;
+      <p class="saved" id="saved">Enregistré uniquement sur cet appareil</p></article>
+    ${privCard()}`;
 
   $('prev').onclick = () => { cur = addDays(cur, -1); renderToday(); };
   $('next').onclick = () => { cur = addDays(cur, 1); renderToday(); };
@@ -218,6 +298,7 @@ function renderToday() {
   };
   $('nextq').onclick = () => { pi = (pi + 1) % PROMPTS.length; $('prompt').textContent = PROMPTS[pi]; };
   if ($('breathe')) $('breathe').onclick = breathe;
+  bindPriv();
   let t;
   $('note').oninput = ev => { clearTimeout(t); t = setTimeout(() => { patch(cur, { note: ev.target.value }); flash(); }, 400); };
 }
@@ -293,7 +374,7 @@ function insight() {
   const good = rows.filter(e => e.s >= 3), poor = rows.filter(e => e.s <= 1);
   if (good.length < 3 || poor.length < 3) return '';
   const m = (r, k) => mean(r.filter(e => e[k] != null).map(e => e[k]));
-  const out = myInd().filter(k => k !== 's').map(k => ({ k, g: m(good, k), p: m(poor, k) })).filter(o => o.g != null && o.p != null && Math.abs(o.g - o.p) >= 0.6)
+  const out = myInd().filter(k => k !== 's' && k !== 'x').map(k => ({ k, g: m(good, k), p: m(poor, k) })).filter(o => o.g != null && o.p != null && Math.abs(o.g - o.p) >= 0.6)
     .sort((x, y) => Math.abs(y.g - y.p) - Math.abs(x.g - x.p)).slice(0, 2);
   if (!out.length) return '';
   const txt = out.map(o => `« ${IND[o.k].title.toLowerCase()} » est en moyenne plus ${o.g > o.p ? 'haut' : 'bas'} (${num(o.g)} contre ${num(o.p)} sur 5)`).join(' ; ');
@@ -350,14 +431,15 @@ function renderLog() {
     const m = myInd().filter(k => e[k] != null).slice(0, 3).map(k => `<span style="--c:var(${IND[k].c})">${esc(IND[k].labels[k === 's' ? e.s : e[k] - 1])}</span>`).join('');
     return `<button type="button" class="card log-item" data-d="${d}"><div class="log-top"><span class="log-date">${esc(fmtLong(d))}</span></div><div class="mini">${m}</div>
       ${(e.tags || []).length ? `<div class="log-tags">${e.tags.map(t => `<span class="tagmini">${esc(t)}</span>`).join('')}</div>` : ''}
-      ${(e.note || '').trim() ? `<p class="log-note">${esc(e.note)}</p>` : ''}</button>`;
+      ${(e.note || '').trim() ? `<p class="log-note">${esc(e.note)}</p>` : ''}${state.priv[d] ? `<div class="log-tags"><span class="tagmini">Note privée</span></div>` : ''}</button>`;
   }).join('') : `<article class="card"><p class="empty-note">${onlyNotes ? 'Aucune note pour l’instant.' : 'Le journal est vide pour l’instant.'}</p></article>`;
   const perm = 'Notification' in window ? Notification.permission : 'unsupported';
   html += `<article class="card"><h3 class="section-title">Rappels</h3>${remHtml(state.reminders, 'lg')}
     ${perm === 'default' ? '<div class="data-actions" style="margin-top:12px"><button class="btn" id="notif">Autoriser les notifications</button></div>' : ''}
     <p class="hint" style="margin-top:10px">${perm === 'granted' ? 'Notifications autorisées. ' : perm === 'denied' ? 'Notifications bloquées dans ce navigateur. ' : perm === 'unsupported' ? 'Notifications non disponibles ici. ' : ''}Elles arrivent quand l’app est ouverte ou installée et active en arrière-plan.</p></article>`;
-  html += `<article class="card"><h3 class="section-title">Mes données</h3><p class="hint" style="margin-bottom:12px">Elles ne quittent jamais ton navigateur. Exporte-les pour les montrer à ton psy ou en garder une copie.</p>
+  html += `<article class="card"><h3 class="section-title">Mes données</h3><p class="hint" style="margin-bottom:12px">Elles ne quittent jamais ton navigateur. Exporte-les pour en garder une copie. Les notes privées n’y sont jamais incluses.</p>
     <div class="pdfrow"><div class="range" role="group" aria-label="Période du PDF">${[30, 90].map(n => `<button type="button" aria-pressed="${n === pdfRange}" data-p="${n}">${n} jours</button>`).join('')}</div><button class="btn main" id="pdf" style="flex:1;min-width:180px">Exporter en PDF pour mon psy</button></div>
+    <p class="hint" style="margin:8px 0 0">Les notes privées ne figurent jamais dans le PDF.</p>
     <div class="data-actions" style="margin-top:12px"><button class="btn" id="mq">Mes questions</button><button class="btn" id="exp">Exporter</button><button class="btn" id="imp">Importer</button><button class="btn danger" id="wipe">Tout effacer</button></div>
     <input type="file" id="file" accept="application/json" hidden></article>`;
   $('view-log').innerHTML = html;
@@ -369,7 +451,7 @@ function renderLog() {
   $('pdf').onclick = () => printReport(pdfRange);
   $('mq').onclick = () => startOnboarding(true);
   $('exp').onclick = () => {
-    const blob = new Blob([JSON.stringify({ app: 'suivi-psy', version: 1, ...state }, null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify((({ priv, lock, ...pub }) => ({ app: 'suivi-psy', version: 1, ...pub }))(state), null, 2)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `suivi-psy-${todayIso()}.json`; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
@@ -384,10 +466,11 @@ function renderLog() {
   };
   $('wipe').onclick = () => {
     const backup = JSON.stringify(state);
-    state = blank();
+    state = blank(); lockNow(false);
     try { localStorage.removeItem(KEY); } catch (e) {}
+    const kt = setTimeout(() => idbOp('readwrite', s => s.delete('main')).catch(() => {}), 8500);
     route();
-    toast('Toutes les données sont effacées', 'Annuler', () => { state = JSON.parse(backup); save(); route(); });
+    toast('Toutes les données sont effacées', 'Annuler', () => { clearTimeout(kt); state = JSON.parse(backup); save(); route(); });
   };
 }
 
@@ -440,11 +523,29 @@ function toast(msg, label, fn) {
 /* ---------- Onboarding : choisir ce que l'on veut suivre, sans nommer de trouble ---------- */
 let ob = null;
 function startOnboarding(editing) {
-  ob = { step: editing ? 2 : 1, themes: new Set(), ind: new Set(editing ? myInd() : []), editing: !!editing, rem: { noon: { on: true, t: '12:30' }, eve: { on: true, t: '20:00' } } };
+  ob = { step: editing ? 2 : 1, themes: new Set(), ind: new Set(editing ? myInd() : []), editing: !!editing, showAll: false, sugg: false, rem: { noon: { on: true, t: '12:30' }, eve: { on: true, t: '20:00' } } };
   route();
+}
+function obHints() {
+  const has = k => ob.ind.has(k);
+  return {
+    bip: ob.themes.has('hb') || ['m', 'e', 'v', 'i'].filter(has).length >= 3,
+    dep: ob.themes.has('mor') || ['m', 'p', 'e'].filter(has).length >= 3
+  };
+}
+const obRows = keys => keys.map(k => `<button type="button" class="ind-row" data-k="${k}" style="--t:var(${IND[k].t})" aria-pressed="${ob.ind.has(k)}"><span class="tick">✓</span><div><b>${IND[k].title}</b><small>${esc(IND[k].ask)}</small>${k === 'x' ? '<small>Question sensible. Si ta réponse est difficile, l’app te donne des numéros d’aide.</small>' : ''}</div></button>`).join('');
+function obFinal(n, onlySleep, showRem) {
+  return `${showRem && !ob.editing ? `<h3 class="section-title" style="margin:8px 0 0">Rappels</h3><div class="card">${remHtml(ob.rem, 'ob')}<p class="hint" style="margin-top:8px">Une notification te rappelle de saisir tes réponses. Modifiable plus tard dans le Journal.</p></div>` : ''}
+    <button class="btn main" id="ogo" ${n && !onlySleep ? '' : 'disabled'}>${ob.editing ? 'Enregistrer' : 'Commencer'}</button>`;
+}
+function obFinish() {
+  state.profile = { ind: CAT_ORDER.filter(k => ob.ind.has(k)) };
+  if (!ob.editing) { const r = $('ob-noon-on') ? readRem('ob') : ob.rem; Object.assign(state.reminders, r); state.reminders.last = {}; if (r.noon.on || r.eve.on) askNotif(); }
+  save(); ob = null; location.hash = '#today'; route();
 }
 function renderOnboarding() {
   const el = $('view-onboard');
+  const keepRem = () => { if ($('ob-noon-on')) ob.rem = readRem('ob'); };
   if (ob.step === 1) {
     el.innerHTML = `<div class="onb"><h2>Bienvenue. Qu’est-ce que tu aimerais mieux comprendre de toi ?</h2>
       <p class="lead">Choisis ce qui te parle, autant que tu veux. Tu pourras changer à tout moment.</p>
@@ -454,28 +555,46 @@ function renderOnboarding() {
     el.querySelectorAll('.theme').forEach(b => b.onclick = () => { const id = b.dataset.t; ob.themes.has(id) ? ob.themes.delete(id) : ob.themes.add(id); renderOnboarding(); });
     $('onext').onclick = () => {
       ob.ind = new Set(); THEMES.filter(t => ob.themes.has(t.id)).forEach(t => t.ind.forEach(k => ob.ind.add(k)));
-      ob.step = 2; renderOnboarding(); window.scrollTo(0, 0);
+      ob.sugg = false; ob.step = 2; renderOnboarding(); window.scrollTo(0, 0);
     };
-  } else {
-    const n = ob.ind.size, onlySleep = [...ob.ind].every(k => k === 's');
+    return;
+  }
+  const n = ob.ind.size, onlySleep = [...ob.ind].every(k => k === 's');
+  const bindRows = () => el.querySelectorAll('.ind-row').forEach(b => b.onclick = () => { const k = b.dataset.k; keepRem(); ob.ind.has(k) ? ob.ind.delete(k) : ob.ind.add(k); renderOnboarding(); });
+  const goBack = () => { keepRem(); if (ob.step === 3) { ob.step = 2; renderOnboarding(); } else if (ob.editing) { ob = null; location.hash = '#log'; route(); } else { ob.step = 1; renderOnboarding(); } window.scrollTo(0, 0); };
+  if (ob.step === 2) {
+    const { bip, dep } = ob.editing ? { bip: false, dep: false } : obHints(), more = bip || dep;
+    const keys = ob.editing || ob.showAll ? CORE : CORE.filter(k => ob.ind.has(k));
     el.innerHTML = `<div class="onb"><h2>Tes questions du jour</h2>
-      <p class="lead">${n} question${n > 1 ? 's' : ''} sélectionnée${n > 1 ? 's' : ''}. Entre 4 et 6, ça se fait en moins d’une minute. Décoche ou ajoute ce que tu veux.</p>
-      ${CAT_ORDER.map(k => `<button type="button" class="ind-row" data-k="${k}" style="--t:var(${IND[k].t})" aria-pressed="${ob.ind.has(k)}"><span class="tick">✓</span><div><b>${IND[k].title}</b><small>${esc(IND[k].ask)}</small></div></button>`).join('')}
-      ${ob.editing ? '' : `<h3 class="section-title" style="margin:8px 0 0">Rappels</h3><div class="card">${remHtml(ob.rem, 'ob')}<p class="hint" style="margin-top:8px">Une notification te rappelle de saisir tes réponses. Modifiable plus tard dans le Journal.</p></div>`}
-      <button class="btn main" id="ogo" ${n && !onlySleep ? '' : 'disabled'}>${ob.editing ? 'Enregistrer' : 'Commencer'}</button>
+      <p class="lead">${n} question${n > 1 ? 's' : ''} sélectionnée${n > 1 ? 's' : ''}. ${n > 8 ? 'Ça fait beaucoup : garde l’essentiel pour que ça reste rapide.' : 'Entre 4 et 6, ça se fait en moins d’une minute.'} Décoche ou ajoute ce que tu veux.</p>
+      ${obRows(keys)}
+      ${ob.editing ? '' : `<button class="linkbtn" id="oall" style="align-self:center">${ob.showAll ? 'Masquer les autres questions' : 'Voir d’autres questions'}</button>`}
+      ${more ? `<button class="btn main" id="omore" ${n && !onlySleep ? '' : 'disabled'}>Continuer</button><button class="linkbtn" id="oskip" style="align-self:center" ${n && !onlySleep ? '' : 'disabled'}>Commencer sans questions complémentaires</button>`
+             : `${obFinal(n, onlySleep, true)}<button class="linkbtn" id="omore" style="align-self:center">Questions complémentaires</button>`}
       <button class="linkbtn" id="oback" style="align-self:center">${ob.editing ? 'Annuler' : 'Retour'}</button></div>`;
-    el.querySelectorAll('.ind-row').forEach(b => b.onclick = () => { const k = b.dataset.k; if (!ob.editing) ob.rem = readRem('ob'); ob.ind.has(k) ? ob.ind.delete(k) : ob.ind.add(k); renderOnboarding(); });
-    $('oback').onclick = () => { if (ob.editing) { ob = null; location.hash = '#log'; route(); } else { ob.step = 1; renderOnboarding(); } };
-    $('ogo').onclick = () => {
-      state.profile = { ind: CAT_ORDER.filter(k => ob.ind.has(k)) };
-      if (!ob.editing) { const r = readRem('ob'); Object.assign(state.reminders, r); state.reminders.last = {}; if (r.noon.on || r.eve.on) askNotif(); }
-      save(); ob = null; location.hash = '#today'; route(); };
+    bindRows();
+    if ($('oall')) $('oall').onclick = () => { keepRem(); ob.showAll = !ob.showAll; renderOnboarding(); };
+    $('omore').onclick = () => {
+      keepRem();
+      if (more && !ob.sugg) { const s = new Set(); if (bip) ['u', 'c', 'z', 'h'].forEach(k => s.add(k)); if (dep) ['o', 'z', 'h', 'y'].forEach(k => s.add(k)); s.forEach(k => ob.ind.add(k)); ob.sugg = true; }
+      ob.step = 3; renderOnboarding(); window.scrollTo(0, 0);
+    };
+    if ($('oskip')) $('oskip').onclick = obFinish;
+    if ($('ogo')) $('ogo').onclick = obFinish;
+    $('oback').onclick = goBack;
+  } else {
+    el.innerHTML = `<div class="onb"><h2>Pour affiner (facultatif)</h2>
+      <p class="lead">Ces questions aident à repérer des variations plus fines au fil des jours. Coche seulement ce qui te parle : moins il y en a, plus c’est rapide.</p>
+      ${obRows(EXTRA)}
+      ${obFinal(n, onlySleep, true)}
+      <button class="linkbtn" id="oback" style="align-self:center">Retour</button></div>`;
+    bindRows(); $('ogo').onclick = obFinish; $('oback').onclick = goBack;
   }
 }
 
 /* ---------- Routage ---------- */
 function route() {
-  if (!state.profile && !ob) ob = { step: 1, themes: new Set(), ind: new Set(), editing: false, rem: { noon: { on: true, t: '12:30' }, eve: { on: true, t: '20:00' } } };
+  if (!state.profile && !ob) ob = { step: 1, themes: new Set(), ind: new Set(), editing: false, showAll: false, sugg: false, rem: { noon: { on: true, t: '12:30' }, eve: { on: true, t: '20:00' } } };
   const onboarding = !!ob;
   document.querySelector('.tabs').hidden = onboarding;
   $('view-onboard').hidden = !onboarding;
@@ -486,6 +605,6 @@ function route() {
   window.scrollTo(0, 0);
 }
 addEventListener('hashchange', route);
-setInterval(tick, 30000); document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); }); setTimeout(tick, 1500);
+setInterval(tick, 30000); document.addEventListener('visibilitychange', () => { if (document.hidden) lockNow(false); else { tick(); if (!ob && !$('view-today').hidden) renderToday(); } }); setTimeout(tick, 1500);
 route();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
