@@ -1,3 +1,9 @@
+## [3.54.0](https://github.com/niafrond/niafrond.github.io/compare/v3.53.0...v3.54.0) (2026-12-18)
+
+### Features
+
+* **suivi-psy:** notes privées, indicateurs complémentaires et onboarding en deux pages ([#820](https://github.com/niafrond/niafrond.github.io/issues/820)) ([fcc7b02](https://github.com/niafrond/niafrond.github.io/commit/fcc7b028188358bcbc3baa735eecc2e1f645d8fd))
+
 ## [3.53.0](https://github.com/niafrond/niafrond.github.io/compare/v3.52.0...v3.53.0) (2026-12-18)
 
 ### Features
