@@ -1,3 +1,18 @@
+## [4.0.0](https://github.com/niafrond/niafrond.github.io/compare/v3.54.0...v4.0.0) (2026-12-18)
+
+### ⚠ BREAKING CHANGES
+
+* **mood-track:** le dossier suivi-psy/ devient mood-track/
+
+
+Claude-Session: https://claude.ai/code/session_0145pwWii9VV139ZX8ocnx6H
+
+Co-authored-by: Claude <noreply@anthropic.com>
+
+### Features
+
+* **mood-track:** renommer l'app et verrouiller son contenu ([#821](https://github.com/niafrond/niafrond.github.io/issues/821)) ([0eb148d](https://github.com/niafrond/niafrond.github.io/commit/0eb148d9cf54ec888cf0600ef6d7e2fb11f13f7d))
+
 ## [3.54.0](https://github.com/niafrond/niafrond.github.io/compare/v3.53.0...v3.54.0) (2026-12-18)
 
 ### Features
