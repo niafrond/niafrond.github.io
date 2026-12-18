@@ -14,7 +14,7 @@ Collection de mini-applications web en HTML/CSS/JavaScript, accessibles sur [nia
 | 🔵 [Mob Rush](mob-rush/) | Jeu arcade façon Mob Control (portes multiplicatrices, base à détruire) — sans pièces, achats ni pub. APK Android via `mob-rush-android/` |
 | 🎮 [Match3 Quest](match3-quest/) | Jeu match-3 RPG avec classes, sorts, armes et IA ennemie |
 | 🚌 [Mon bus Naolib](bus-naolib/) | Heure de sortie pour ne pas rater son bus quotidien (Open Data Naolib, temps de marche, début habituel ou décalé du jour) |
-| 🌿 [Suivi psy](suivi-psy/) | Carnet quotidien en trois questions (anxiété, sommeil, tâches importantes), courbes lissées, notes, données locales effaçables en un clic |
+| ◐ [Mood Track](mood-track/) | Carnet personnel quotidien en quelques touches, courbes lissées, calendrier, données locales verrouillées par le téléphone |
 | 📱 [Switch Enfants](lavevaisselle/) | App mobile pour gérer les tours, avec historique local et capture photo |
 | 📷 [QR Scanner](qrcode-scanner/) | Scanner QR code 100% hors ligne, historique local |
 | 📝 [Générateur de recette](generateur-recette.html) | Extraction et formatage de recettes depuis texte ou URL |

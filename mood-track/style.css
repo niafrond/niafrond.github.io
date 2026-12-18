@@ -290,3 +290,13 @@ textarea { background: #fff; border-color: transparent; }
 .care h3 { margin: 0 0 4px; font: 800 1.05rem var(--display); }
 .care p { margin: 0; font-size: .92rem; }
 .care a { color: var(--ink); font-weight: 800; }
+
+/* Écran de verrouillage de l'app */
+body.locked > *:not(#lockscreen) { display: none !important; }
+.lockscreen { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; background: #1f1e2c; color: #e9e7f5; }
+.lockscreen[hidden] { display: none !important; }
+.lock-orb { width: 72px; height: 72px; border-radius: 50%; border: 3px solid #5d5a78; position: relative; margin-bottom: 8px; }
+.lock-orb::after { content: ''; position: absolute; width: 14px; height: 14px; border-radius: 50%; background: #a99cff; top: 6px; right: 10px; }
+.lockscreen h2 { margin: 0; font: 700 1.2rem var(--display); letter-spacing: .02em; }
+.lockscreen p { margin: 0; color: #9d9ab6; font-size: .9rem; max-width: 26ch; }
+.lockscreen .btn.main { margin-top: 10px; padding: 0 28px; }

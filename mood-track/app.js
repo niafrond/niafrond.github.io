@@ -1,5 +1,5 @@
 'use strict';
-/* Suivi psy : tout est stocké dans localStorage (clé unique), effaçable d'un clic avec annulation possible. */
+/* Mood Track : tout est stocké dans localStorage (clé unique), effaçable d'un clic avec annulation possible. */
 const KEY = 'suivi-psy:v1';
 const DEFAULT_TAGS = ['Traitement pris', 'Sport', 'Café', 'Alcool', 'Sortie', 'Séance psy', 'Crise'];
 
@@ -100,14 +100,14 @@ const REM_TXT = {
 };
 async function notify(kind) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
-  const [title, body] = REM_TXT[kind], opts = { body, icon: 'icon.svg', tag: 'suivi-psy-' + kind };
+  const [title, body] = REM_TXT[kind], opts = { body, icon: 'icon.svg', tag: 'mood-track-' + kind };
   try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); reg ? reg.showNotification(title, opts) : new Notification(title, opts); } catch (e) {}
 }
 function tick() {
   const k = dueReminder(); if (!k) return;
   const t = todayIso();
   if (state.reminders.last[k] !== t) { state.reminders.last[k] = t; save(); notify(k); }
-  if (!$('view-today').hidden && !ob && cur === t && !$('remind')) renderToday();
+  if (appOpen && !$('view-today').hidden && !ob && cur === t && !$('remind')) renderToday();
 }
 async function askNotif() {
   if (!('Notification' in window) || Notification.permission !== 'default') return Notification && Notification.permission;
@@ -124,7 +124,7 @@ function readRem(ids) {
 
 
 /* ---------- Notes privées : chiffrées, lisibles seulement après déverrouillage du téléphone (WebAuthn) ---------- */
-let unlocked = false, idleT = null, privCache = {}, privSaving = Promise.resolve();
+let unlocked = false, appOpen = !state.lock, appIdle = null, privIdle = null, privCache = {}, privSaving = Promise.resolve();
 const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
 const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const idb = () => new Promise((res, rej) => { const r = indexedDB.open('suivi-psy-keys', 1); r.onupgradeneeded = () => r.result.createObjectStore('k'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
@@ -146,19 +146,35 @@ async function decText(o) {
 const rnd = n => crypto.getRandomValues(new Uint8Array(n));
 const lockSupported = () => !!(window.PublicKeyCredential && window.isSecureContext && crypto.subtle && window.indexedDB);
 async function enrollLock() {
-  const cred = await navigator.credentials.create({ publicKey: { challenge: rnd(32), rp: { name: 'Suivi psy' }, user: { id: rnd(16), name: 'suivi-psy', displayName: 'Suivi psy' },
+  const cred = await navigator.credentials.create({ publicKey: { challenge: rnd(32), rp: { name: 'Mood Track' }, user: { id: rnd(16), name: 'mood-track', displayName: 'Mood Track' },
     pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }], timeout: 60000,
     authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' } } });
   state.lock = { id: b64(cred.rawId) }; save();
 }
-async function unlockNow() {
+async function verifyUser() {
   await navigator.credentials.get({ publicKey: { challenge: rnd(32), allowCredentials: [{ type: 'public-key', id: unb64(state.lock.id) }], userVerification: 'required', timeout: 60000 } });
-  unlocked = true; bumpIdle();
 }
-function bumpIdle() { clearTimeout(idleT); if (unlocked) idleT = setTimeout(() => lockNow(true), 3 * 60 * 1000); }
-function lockNow(render) {
-  unlocked = false; privCache = {}; clearTimeout(idleT);
-  if (render) privSaving.then(() => { if (!ob && $('view-today') && !$('view-today').hidden) renderToday(); });
+async function unlockNow() { await verifyUser(); unlocked = true; appOpen = true; bumpIdle(); }
+function bumpIdle() {
+  clearTimeout(appIdle); clearTimeout(privIdle);
+  if (state.lock && appOpen) appIdle = setTimeout(lockApp, 3 * 60 * 1000);
+  if (unlocked) privIdle = setTimeout(() => lockPriv(true), 90 * 1000);
+}
+function lockPriv(render) {
+  unlocked = false; privCache = {}; clearTimeout(privIdle);
+  if (render) privSaving.then(() => { if (!ob && appOpen && $('view-today') && !$('view-today').hidden) renderToday(); });
+}
+function lockApp() {
+  lockPriv(false); clearTimeout(appIdle);
+  if (!state.lock) return;
+  appOpen = false;
+  ['view-onboard', 'view-today', 'view-trends', 'view-log', 'report', 'breath'].forEach(id => { const el = $(id); if (el) { el.innerHTML = ''; if (id === 'report' || id === 'breath') el.hidden = true; } });
+  $('toast').hidden = true; document.body.classList.remove('printing');
+  document.body.classList.add('locked'); $('lockscreen').hidden = false;
+}
+async function unlockApp(silent) {
+  try { await verifyUser(); } catch (e) { if (!silent) $('lockmsg').textContent = 'Déverrouillage annulé. Réessaie quand tu veux.'; return; }
+  appOpen = true; document.body.classList.remove('locked'); $('lockscreen').hidden = true; bumpIdle(); route();
 }
 const LOCK_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 function privCard() {
@@ -173,7 +189,7 @@ async function bindPriv() {
   const day = cur, guard = fn => async () => { try { await fn(); } catch (e) { toast(e && e.name === 'NotAllowedError' ? 'Déverrouillage annulé' : 'Verrouillage du téléphone indisponible'); } };
   if ($('privon')) $('privon').onclick = guard(async () => { await enrollLock(); await unlockNow(); renderToday(); });
   if ($('privunlock')) $('privunlock').onclick = guard(async () => { await unlockNow(); renderToday(); });
-  if ($('privlock')) $('privlock').onclick = () => lockNow(true);
+  if ($('privlock')) $('privlock').onclick = () => lockPriv(true);
   const ta = $('privnote'); if (!ta) return;
   try { if (privCache[day] === undefined) privCache[day] = state.priv[day] ? await decText(state.priv[day]) : ''; } catch (e) { privCache[day] = ''; toast('Impossible de relire cette note sur cet appareil'); }
   if (cur !== day || !$('privnote')) return;
@@ -437,7 +453,12 @@ function renderLog() {
   html += `<article class="card"><h3 class="section-title">Rappels</h3>${remHtml(state.reminders, 'lg')}
     ${perm === 'default' ? '<div class="data-actions" style="margin-top:12px"><button class="btn" id="notif">Autoriser les notifications</button></div>' : ''}
     <p class="hint" style="margin-top:10px">${perm === 'granted' ? 'Notifications autorisées. ' : perm === 'denied' ? 'Notifications bloquées dans ce navigateur. ' : perm === 'unsupported' ? 'Notifications non disponibles ici. ' : ''}Elles arrivent quand l’app est ouverte ou installée et active en arrière-plan.</p></article>`;
-  html += `<article class="card"><h3 class="section-title">Mes données</h3><p class="hint" style="margin-bottom:12px">Elles ne quittent jamais ton navigateur. Exporte-les pour en garder une copie. Les notes privées n’y sont jamais incluses.</p>
+  const hasPriv = Object.keys(state.priv).length > 0;
+  html += `<article class="card"><h3 class="section-title">Verrouillage</h3>${!lockSupported()
+    ? '<p class="hint">Indisponible ici : il faut ouvrir l’app en https dans un navigateur qui gère le verrouillage du téléphone.</p>'
+    : state.lock ? `<p class="hint" style="margin-bottom:10px">Activé : l’app demande le déverrouillage du téléphone à chaque ouverture, quand elle passe en arrière-plan et après 3 minutes sans toucher.</p><button class="btn" id="lockoff" ${hasPriv ? 'disabled' : ''}>Désactiver le verrouillage</button>${hasPriv ? '<p class="hint" style="margin-top:8px">Impossible tant que des notes privées existent.</p>' : ''}`
+    : '<p class="hint" style="margin-bottom:10px">L’app est visible sans déverrouillage. Active le verrouillage pour protéger son contenu.</p><button class="btn" id="lockon">Activer le verrouillage</button>'}</article>
+  <article class="card"><h3 class="section-title">Mes données</h3><p class="hint" style="margin-bottom:12px">Elles ne quittent jamais ton navigateur. Exporte-les pour en garder une copie. Les notes privées n’y sont jamais incluses.</p>
     <div class="pdfrow"><div class="range" role="group" aria-label="Période du PDF">${[30, 90].map(n => `<button type="button" aria-pressed="${n === pdfRange}" data-p="${n}">${n} jours</button>`).join('')}</div><button class="btn main" id="pdf" style="flex:1;min-width:180px">Exporter en PDF pour mon psy</button></div>
     <p class="hint" style="margin:8px 0 0">Les notes privées ne figurent jamais dans le PDF.</p>
     <div class="data-actions" style="margin-top:12px"><button class="btn" id="mq">Mes questions</button><button class="btn" id="exp">Exporter</button><button class="btn" id="imp">Importer</button><button class="btn danger" id="wipe">Tout effacer</button></div>
@@ -449,10 +470,12 @@ function renderLog() {
   if ($('notif')) $('notif').onclick = () => askNotif().then(() => renderLog());
   document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { pdfRange = +b.dataset.p; renderLog(); });
   $('pdf').onclick = () => printReport(pdfRange);
+  if ($('lockon')) $('lockon').onclick = async () => { try { await enrollLock(); appOpen = true; bumpIdle(); toast('Verrouillage activé'); renderLog(); } catch (e) { toast('Verrouillage du téléphone indisponible'); } };
+  if ($('lockoff')) $('lockoff').onclick = () => { state.lock = null; save(); toast('Verrouillage désactivé'); renderLog(); };
   $('mq').onclick = () => startOnboarding(true);
   $('exp').onclick = () => {
-    const blob = new Blob([JSON.stringify((({ priv, lock, ...pub }) => ({ app: 'suivi-psy', version: 1, ...pub }))(state), null, 2)], { type: 'application/json' });
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `suivi-psy-${todayIso()}.json`; a.click();
+    const blob = new Blob([JSON.stringify((({ priv, lock, ...pub }) => ({ app: 'mood-track', version: 1, ...pub }))(state), null, 2)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `mood-track-${todayIso()}.json`; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
   $('imp').onclick = () => $('file').click();
@@ -466,7 +489,7 @@ function renderLog() {
   };
   $('wipe').onclick = () => {
     const backup = JSON.stringify(state);
-    state = blank(); lockNow(false);
+    state = blank(); lockPriv(false); appOpen = true;
     try { localStorage.removeItem(KEY); } catch (e) {}
     const kt = setTimeout(() => idbOp('readwrite', s => s.delete('main')).catch(() => {}), 8500);
     route();
@@ -538,9 +561,10 @@ function obFinal(n, onlySleep, showRem) {
   return `${showRem && !ob.editing ? `<h3 class="section-title" style="margin:8px 0 0">Rappels</h3><div class="card">${remHtml(ob.rem, 'ob')}<p class="hint" style="margin-top:8px">Une notification te rappelle de saisir tes réponses. Modifiable plus tard dans le Journal.</p></div>` : ''}
     <button class="btn main" id="ogo" ${n && !onlySleep ? '' : 'disabled'}>${ob.editing ? 'Enregistrer' : 'Commencer'}</button>`;
 }
-function obFinish() {
+async function obFinish() {
   state.profile = { ind: CAT_ORDER.filter(k => ob.ind.has(k)) };
   if (!ob.editing) { const r = $('ob-noon-on') ? readRem('ob') : ob.rem; Object.assign(state.reminders, r); state.reminders.last = {}; if (r.noon.on || r.eve.on) askNotif(); }
+  if (!ob.editing && !state.lock && lockSupported()) { try { await enrollLock(); appOpen = true; } catch (e) { toast('Verrouillage non activé. Tu pourras l’activer dans le Journal.'); } }
   save(); ob = null; location.hash = '#today'; route();
 }
 function renderOnboarding() {
@@ -594,6 +618,7 @@ function renderOnboarding() {
 
 /* ---------- Routage ---------- */
 function route() {
+  if (state.lock && !appOpen) { lockApp(); return; }
   if (!state.profile && !ob) ob = { step: 1, themes: new Set(), ind: new Set(), editing: false, showAll: false, sugg: false, rem: { noon: { on: true, t: '12:30' }, eve: { on: true, t: '20:00' } } };
   const onboarding = !!ob;
   document.querySelector('.tabs').hidden = onboarding;
@@ -605,6 +630,9 @@ function route() {
   window.scrollTo(0, 0);
 }
 addEventListener('hashchange', route);
-setInterval(tick, 30000); document.addEventListener('visibilitychange', () => { if (document.hidden) lockNow(false); else { tick(); if (!ob && !$('view-today').hidden) renderToday(); } }); setTimeout(tick, 1500);
+setInterval(tick, 30000); document.addEventListener('visibilitychange', () => { if (document.hidden) { state.lock ? lockApp() : lockPriv(false); } else if (state.lock && !appOpen) unlockApp(true); else { tick(); if (!ob && !$('view-today').hidden) renderToday(); } });
+['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, bumpIdle, { passive: true }));
+$('lockbtn').onclick = () => unlockApp(false); setTimeout(tick, 1500);
 route();
+if (state.lock && !appOpen) unlockApp(true);
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
