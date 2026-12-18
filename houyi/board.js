@@ -1,3 +1,4 @@
+import { closeActionMenu, onActionMenuOpen } from './actionMenu.js';
 import { cappedEnemyHit } from './combatBalance.js';
 import { isFoxPlaying, player, enemy, currentTurn, saveUpdate, log, skullDamage, finishEnemyTurn, finishPlayerTurn, showCombatAnimation, playFighterAttack, grantComboMasteryRewards, grantManaGeneratedXP, grantBigMatchXP, addManaForColor, logActiveAction, applyDamage, addBonusTurn } from "./game.js";
 import { colors, boardSize } from "./constants.js";
@@ -305,6 +306,9 @@ export function setGameStarted(started){
 // le joueur désigne une tuile, et seule la POSITION est mémorisée : le sort sera lancé plus tard (file d'actions, plateau au repos) sur cette position.
 let targetCapture = null;
 /** `trigger` lance le sort (qui demande une cible). Renvoie false si le sort ne demande aucune cible ; sinon attend le clic puis appelle `onPicked(index, config)`. */
+let captureCancel = null;   // annule la visée en cours (rien n'est payé tant que la tuile n'est pas choisie)
+onActionMenuOpen(() => { if(captureCancel) captureCancel(); });   // rouvrir le menu d'actions = renoncer à viser
+
 export function captureBoardTarget(trigger, onPicked){
     targetCapture = { config: null };
     let cfg = null;
@@ -312,7 +316,9 @@ export function captureBoardTarget(trigger, onPicked){
     if(!cfg) return false;
     const cancel = ev => { if(ev.key === 'Escape'){ document.removeEventListener('keydown', cancel); setBoardTargetingMode(null); } };   // Échap : annuler la visée (rien n'est payé)
     document.addEventListener('keydown', cancel);
-    tileClickInterceptor = (index) => { document.removeEventListener('keydown', cancel); setBoardTargetingMode(null); onPicked(index, cfg); return true; };
+    captureCancel = () => { captureCancel = null; document.removeEventListener('keydown', cancel); setBoardTargetingMode(null); };
+    tileClickInterceptor = (index) => { captureCancel = null; document.removeEventListener('keydown', cancel); setBoardTargetingMode(null); onPicked(index, cfg); return true; };
+    closeActionMenu();   // il faut désigner une tuile : la grille prend la place du menu, sans « Fermer » à toucher
     tileHighlightPredicate = typeof cfg.highlightPredicate === 'function' ? cfg.highlightPredicate : (() => true);
     refreshTargetingHighlights();
     return true;
@@ -321,6 +327,7 @@ export function captureBoardTarget(trigger, onPicked){
 export function setBoardTargetingMode(config = null){
     if(targetCapture && config){ targetCapture.config = config; return; }
     if(!config){
+        captureCancel = null;
         tileClickInterceptor = null;
         tileHighlightPredicate = null;
         refreshTargetingHighlights();
@@ -329,6 +336,7 @@ export function setBoardTargetingMode(config = null){
 
     tileClickInterceptor = typeof config.onTileClick === 'function' ? config.onTileClick : null;
     tileHighlightPredicate = typeof config.highlightPredicate === 'function' ? config.highlightPredicate : null;
+    closeActionMenu();   // le sort agit sur la grille : on la montre
     refreshTargetingHighlights();
 }
 
