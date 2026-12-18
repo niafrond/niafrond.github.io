@@ -158,17 +158,19 @@ async function unlockNow() { await verifyUser(); unlocked = true; appOpen = true
 function bumpIdle() {
   clearTimeout(appIdle); clearTimeout(privIdle);
   if (state.lock && appOpen) appIdle = setTimeout(lockApp, 3 * 60 * 1000);
-  if (unlocked) privIdle = setTimeout(() => lockPriv(true), 90 * 1000);
+  if (unlocked || logPriv) privIdle = setTimeout(() => lockPriv(true), 90 * 1000);
 }
 function lockPriv(render) {
+  hideLogPriv(); if (appOpen && $('view-log') && !$('view-log').hidden && render) renderLog();
   unlocked = false; privCache = {}; clearTimeout(privIdle);
   if (render) privSaving.then(() => { if (!ob && appOpen && $('view-today') && !$('view-today').hidden) renderToday(); });
 }
 function lockApp() {
+  hideLogPriv();
   lockPriv(false); clearTimeout(appIdle);
   if (!state.lock) return;
   appOpen = false;
-  ['view-onboard', 'view-today', 'view-trends', 'view-log', 'report', 'breath'].forEach(id => { const el = $(id); if (el) { el.innerHTML = ''; if (id === 'report' || id === 'breath') el.hidden = true; } });
+  ['view-onboard', 'view-today', 'view-trends', 'view-log', 'view-settings', 'report', 'breath'].forEach(id => { const el = $(id); if (el) { el.innerHTML = ''; if (id === 'report' || id === 'breath') el.hidden = true; } });
   $('toast').hidden = true; document.body.classList.remove('printing');
   document.body.classList.add('locked'); $('lockscreen').hidden = false;
 }
@@ -438,17 +440,10 @@ function renderTrends() {
 }
 
 /* ---------- Journal et données ---------- */
-let onlyNotes = false, pdfRange = 30;
-function renderLog() {
-  const days = Object.keys(state.entries).sort().reverse().filter(d => !onlyNotes || (state.entries[d].note || '').trim());
-  let html = `<div class="range" role="group"><button type="button" aria-pressed="${!onlyNotes}" data-f="all">Tout</button><button type="button" aria-pressed="${onlyNotes}" data-f="notes">Avec note</button></div>`;
-  html += days.length ? days.map(d => {
-    const e = state.entries[d];
-    const m = myInd().filter(k => e[k] != null).slice(0, 3).map(k => `<span style="--c:var(${IND[k].c})">${esc(IND[k].labels[k === 's' ? e.s : e[k] - 1])}</span>`).join('');
-    return `<button type="button" class="card log-item" data-d="${d}"><div class="log-top"><span class="log-date">${esc(fmtLong(d))}</span></div><div class="mini">${m}</div>
-      ${(e.tags || []).length ? `<div class="log-tags">${e.tags.map(t => `<span class="tagmini">${esc(t)}</span>`).join('')}</div>` : ''}
-      ${(e.note || '').trim() ? `<p class="log-note">${esc(e.note)}</p>` : ''}${state.priv[d] ? `<div class="log-tags"><span class="tagmini">Note privée</span></div>` : ''}</button>`;
-  }).join('') : `<article class="card"><p class="empty-note">${onlyNotes ? 'Aucune note pour l’instant.' : 'Le journal est vide pour l’instant.'}</p></article>`;
+let onlyNotes = false, pdfRange = 30, lastTab = 'today';
+/* ---------- Réglages : rappels et verrouillage ---------- */
+function renderSettings() {
+  let html = `<div class="daynav"><button class="icon-btn" id="sback" aria-label="Retour"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2>Réglages</h2><span style="width:44px"></span></div>`;
   const perm = 'Notification' in window ? Notification.permission : 'unsupported';
   html += `<article class="card"><h3 class="section-title">Rappels</h3>${remHtml(state.reminders, 'lg')}
     ${perm === 'default' ? '<div class="data-actions" style="margin-top:12px"><button class="btn" id="notif">Autoriser les notifications</button></div>' : ''}
@@ -457,21 +452,50 @@ function renderLog() {
   html += `<article class="card"><h3 class="section-title">Verrouillage</h3>${!lockSupported()
     ? '<p class="hint">Indisponible ici : il faut ouvrir l’app en https dans un navigateur qui gère le verrouillage du téléphone.</p>'
     : state.lock ? `<p class="hint" style="margin-bottom:10px">Activé : l’app demande le déverrouillage du téléphone à chaque ouverture, quand elle passe en arrière-plan et après 3 minutes sans toucher.</p><button class="btn" id="lockoff" ${hasPriv ? 'disabled' : ''}>Désactiver le verrouillage</button>${hasPriv ? '<p class="hint" style="margin-top:8px">Impossible tant que des notes privées existent.</p>' : ''}`
-    : '<p class="hint" style="margin-bottom:10px">L’app est visible sans déverrouillage. Active le verrouillage pour protéger son contenu.</p><button class="btn" id="lockon">Activer le verrouillage</button>'}</article>
-  <article class="card"><h3 class="section-title">Mes données</h3><p class="hint" style="margin-bottom:12px">Elles ne quittent jamais ton navigateur. Exporte-les pour en garder une copie. Les notes privées n’y sont jamais incluses.</p>
+    : '<p class="hint" style="margin-bottom:10px">L’app est visible sans déverrouillage. Active le verrouillage pour protéger son contenu.</p><button class="btn" id="lockon">Activer le verrouillage</button>'}</article>`;
+  $('view-settings').innerHTML = html;
+  $('sback').onclick = () => { location.hash = '#' + (lastTab === 'reglages' ? 'today' : lastTab); };
+  ['noon-on', 'noon-t', 'eve-on', 'eve-t'].forEach(i => $('lg-' + i).onchange = () => { Object.assign(state.reminders, readRem('lg')); save(); if (state.reminders.noon.on || state.reminders.eve.on) askNotif().then(() => renderSettings()); });
+  if ($('notif')) $('notif').onclick = () => askNotif().then(() => renderSettings());
+  if ($('lockon')) $('lockon').onclick = async () => { try { await enrollLock(); appOpen = true; bumpIdle(); toast('Verrouillage activé'); renderSettings(); } catch (e) { toast('Verrouillage du téléphone indisponible'); } };
+  if ($('lockoff')) $('lockoff').onclick = () => { state.lock = null; save(); toast('Verrouillage désactivé'); renderSettings(); };
+}
+
+/* Notes privées affichées dans le Journal : seulement après déverrouillage, et masquées dès qu'on change de menu */
+let logPriv = null;
+function hideLogPriv() { logPriv = null; }
+async function showLogPriv() {
+  try {
+    await verifyUser();
+    const out = {};
+    for (const d of Object.keys(state.priv)) { try { out[d] = await decText(state.priv[d]); } catch (e) { out[d] = ''; } }
+    logPriv = out; bumpIdle(); renderLog();
+  } catch (e) { toast(e && e.name === 'NotAllowedError' ? 'Déverrouillage annulé' : 'Verrouillage du téléphone indisponible'); }
+}
+function renderLog() {
+  const privDays = Object.keys(state.priv), withPriv = privDays.length > 0 && !!state.lock;
+  const all = [...new Set([...Object.keys(state.entries), ...privDays])].sort().reverse();
+  const days = all.filter(d => !onlyNotes || ((state.entries[d] || {}).note || '').trim() || (logPriv && logPriv[d]));
+  let html = `<div class="pdfrow"><div class="range" role="group"><button type="button" aria-pressed="${!onlyNotes}" data-f="all">Tout</button><button type="button" aria-pressed="${onlyNotes}" data-f="notes">Avec note</button></div>
+    ${withPriv ? `<button class="btn" id="privtoggle">${logPriv ? 'Masquer les notes privées' : 'Afficher les notes privées'}</button>` : ''}</div>`;
+  html += days.length ? days.map(d => {
+    const e = state.entries[d] || {};
+    const m = myInd().filter(k => e[k] != null).slice(0, 3).map(k => `<span style="--c:var(${IND[k].c})">${esc(IND[k].labels[k === 's' ? e.s : e[k] - 1])}</span>`).join('');
+    return `<button type="button" class="card log-item" data-d="${d}"><div class="log-top"><span class="log-date">${esc(fmtLong(d))}</span></div><div class="mini">${m}</div>
+      ${(e.tags || []).length ? `<div class="log-tags">${e.tags.map(t => `<span class="tagmini">${esc(t)}</span>`).join('')}</div>` : ''}
+      ${(e.note || '').trim() ? `<p class="log-note">${esc(e.note)}</p>` : ''}${state.priv[d] ? (logPriv ? `<div class="log-priv">${LOCK_SVG}<p>${esc(logPriv[d] || 'Note illisible sur cet appareil.')}</p></div>` : `<div class="log-tags"><span class="tagmini">Note privée</span></div>`) : ''}</button>`;
+  }).join('') : `<article class="card"><p class="empty-note">${onlyNotes ? 'Aucune note pour l’instant.' : 'Le journal est vide pour l’instant.'}</p></article>`;
+  html += `<article class="card"><h3 class="section-title">Mes données</h3><p class="hint" style="margin-bottom:12px">Elles ne quittent jamais ton navigateur. Exporte-les pour en garder une copie. Les notes privées n’y sont jamais incluses.</p>
     <div class="pdfrow"><div class="range" role="group" aria-label="Période du PDF">${[30, 90].map(n => `<button type="button" aria-pressed="${n === pdfRange}" data-p="${n}">${n} jours</button>`).join('')}</div><button class="btn main" id="pdf" style="flex:1;min-width:180px">Exporter en PDF pour mon psy</button></div>
     <p class="hint" style="margin:8px 0 0">Les notes privées ne figurent jamais dans le PDF.</p>
     <div class="data-actions" style="margin-top:12px"><button class="btn" id="mq">Mes questions</button><button class="btn" id="exp">Exporter</button><button class="btn" id="imp">Importer</button><button class="btn danger" id="wipe">Tout effacer</button></div>
     <input type="file" id="file" accept="application/json" hidden></article>`;
   $('view-log').innerHTML = html;
+  if ($('privtoggle')) $('privtoggle').onclick = () => { if (logPriv) { hideLogPriv(); renderLog(); } else showLogPriv(); };
   document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { onlyNotes = b.dataset.f === 'notes'; renderLog(); });
   document.querySelectorAll('.log-item').forEach(b => b.onclick = () => { cur = b.dataset.d; location.hash = '#today'; });
-  ['noon-on', 'noon-t', 'eve-on', 'eve-t'].forEach(i => $('lg-' + i).onchange = () => { Object.assign(state.reminders, readRem('lg')); save(); if (state.reminders.noon.on || state.reminders.eve.on) askNotif().then(() => renderLog()); });
-  if ($('notif')) $('notif').onclick = () => askNotif().then(() => renderLog());
   document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { pdfRange = +b.dataset.p; renderLog(); });
   $('pdf').onclick = () => printReport(pdfRange);
-  if ($('lockon')) $('lockon').onclick = async () => { try { await enrollLock(); appOpen = true; bumpIdle(); toast('Verrouillage activé'); renderLog(); } catch (e) { toast('Verrouillage du téléphone indisponible'); } };
-  if ($('lockoff')) $('lockoff').onclick = () => { state.lock = null; save(); toast('Verrouillage désactivé'); renderLog(); };
   $('mq').onclick = () => startOnboarding(true);
   $('exp').onclick = () => {
     const blob = new Blob([JSON.stringify((({ priv, lock, ...pub }) => ({ app: 'mood-track', version: 1, ...pub }))(state), null, 2)], { type: 'application/json' });
@@ -618,15 +642,18 @@ function renderOnboarding() {
 
 /* ---------- Routage ---------- */
 function route() {
+  hideLogPriv();
   if (state.lock && !appOpen) { lockApp(); return; }
   if (!state.profile && !ob) ob = { step: 1, themes: new Set(), ind: new Set(), editing: false, showAll: false, sugg: false, rem: { noon: { on: true, t: '12:30' }, eve: { on: true, t: '20:00' } } };
   const onboarding = !!ob;
   document.querySelector('.tabs').hidden = onboarding;
   $('view-onboard').hidden = !onboarding;
-  const tab = ['today', 'trends', 'log'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'today';
-  ['today', 'trends', 'log'].forEach(t => $('view-' + t).hidden = onboarding || t !== tab);
+  const tab = ['today', 'trends', 'log', 'reglages'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'today';
+  const view = tab === 'reglages' ? 'settings' : tab;
+  ['today', 'trends', 'log', 'settings'].forEach(t => $('view-' + t).hidden = onboarding || t !== view);
   document.querySelectorAll('.tabs a').forEach(a => a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
-  if (onboarding) renderOnboarding(); else ({ today: renderToday, trends: renderTrends, log: renderLog })[tab]();
+  if (onboarding) renderOnboarding(); else ({ today: renderToday, trends: renderTrends, log: renderLog, reglages: renderSettings })[tab]();
+  if (tab !== 'reglages') lastTab = tab;
   window.scrollTo(0, 0);
 }
 addEventListener('hashchange', route);
