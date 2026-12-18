@@ -100,12 +100,6 @@ async function askNotif() {
   if (!('Notification' in window) || Notification.permission !== 'default') return Notification && Notification.permission;
   try { return await Notification.requestPermission(); } catch (e) { return 'denied'; }
 }
-function icsFile() {
-  const d = todayIso().replace(/-/g, ''), url = location.href.split('#')[0];
-  const ev = (id, t, title, desc) => ['BEGIN:VEVENT', `UID:suivi-psy-${id}@local`, `DTSTAMP:${d}T000000Z`, `DTSTART:${d}T${t.replace(':', '')}00`, 'DURATION:PT10M', 'RRULE:FREQ=DAILY', `SUMMARY:${title}`, `DESCRIPTION:${desc}\\n${url}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${title}`, 'TRIGGER:PT0S', 'END:VALARM', 'END:VEVENT'].join('\r\n');
-  const r = state.reminders;
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Suivi psy//FR', ev('noon', r.noon.t, 'Mon point du jour', 'Quelques touches pour noter comment ça va.'), ev('eve', r.eve.t, 'Mon point du jour (si pas encore fait)', 'À ignorer si tu as déjà fait ton point aujourd’hui.'), 'END:VCALENDAR'].join('\r\n');
-}
 function remHtml(r, ids) {
   return `<label class="rem-row"><input type="checkbox" id="${ids}-noon-on" ${r.noon.on ? 'checked' : ''}><span>Rappel de midi</span><input type="time" id="${ids}-noon-t" value="${r.noon.t}" aria-label="Heure du rappel de midi"></label>
     <label class="rem-row"><input type="checkbox" id="${ids}-eve-on" ${r.eve.on ? 'checked' : ''}><span>Rappel du soir, seulement si rien n’a été saisi</span><input type="time" id="${ids}-eve-t" value="${r.eve.t}" aria-label="Heure du rappel du soir"></label>`;
@@ -347,7 +341,7 @@ function renderTrends() {
 }
 
 /* ---------- Journal et données ---------- */
-let onlyNotes = false;
+let onlyNotes = false, pdfRange = 30;
 function renderLog() {
   const days = Object.keys(state.entries).sort().reverse().filter(d => !onlyNotes || (state.entries[d].note || '').trim());
   let html = `<div class="range" role="group"><button type="button" aria-pressed="${!onlyNotes}" data-f="all">Tout</button><button type="button" aria-pressed="${onlyNotes}" data-f="notes">Avec note</button></div>`;
@@ -360,20 +354,19 @@ function renderLog() {
   }).join('') : `<article class="card"><p class="empty-note">${onlyNotes ? 'Aucune note pour l’instant.' : 'Le journal est vide pour l’instant.'}</p></article>`;
   const perm = 'Notification' in window ? Notification.permission : 'unsupported';
   html += `<article class="card"><h3 class="section-title">Rappels</h3>${remHtml(state.reminders, 'lg')}
-    <div class="data-actions" style="margin-top:12px">${perm === 'default' ? '<button class="btn" id="notif">Autoriser les notifications</button>' : ''}<button class="btn" id="ics">Ajouter à mon agenda</button></div>
-    <p class="hint" style="margin-top:10px">${perm === 'granted' ? 'Notifications autorisées. ' : perm === 'denied' ? 'Notifications bloquées dans ce navigateur. ' : perm === 'unsupported' ? 'Notifications non disponibles ici. ' : ''}Elles arrivent quand l’app est ouverte ou installée et active en arrière-plan. Pour une alarme garantie même app fermée, ajoute les rappels à ton agenda : ils se répéteront chaque jour.</p></article>`;
+    ${perm === 'default' ? '<div class="data-actions" style="margin-top:12px"><button class="btn" id="notif">Autoriser les notifications</button></div>' : ''}
+    <p class="hint" style="margin-top:10px">${perm === 'granted' ? 'Notifications autorisées. ' : perm === 'denied' ? 'Notifications bloquées dans ce navigateur. ' : perm === 'unsupported' ? 'Notifications non disponibles ici. ' : ''}Elles arrivent quand l’app est ouverte ou installée et active en arrière-plan.</p></article>`;
   html += `<article class="card"><h3 class="section-title">Mes données</h3><p class="hint" style="margin-bottom:12px">Elles ne quittent jamais ton navigateur. Exporte-les pour les montrer à ton psy ou en garder une copie.</p>
-    <div class="data-actions"><button class="btn" id="mq">Mes questions</button><button class="btn" id="exp">Exporter</button><button class="btn" id="imp">Importer</button><button class="btn danger" id="wipe">Tout effacer</button></div>
+    <div class="pdfrow"><div class="range" role="group" aria-label="Période du PDF">${[30, 90].map(n => `<button type="button" aria-pressed="${n === pdfRange}" data-p="${n}">${n} jours</button>`).join('')}</div><button class="btn main" id="pdf" style="flex:1;min-width:180px">Exporter en PDF pour mon psy</button></div>
+    <div class="data-actions" style="margin-top:12px"><button class="btn" id="mq">Mes questions</button><button class="btn" id="exp">Exporter</button><button class="btn" id="imp">Importer</button><button class="btn danger" id="wipe">Tout effacer</button></div>
     <input type="file" id="file" accept="application/json" hidden></article>`;
   $('view-log').innerHTML = html;
   document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { onlyNotes = b.dataset.f === 'notes'; renderLog(); });
   document.querySelectorAll('.log-item').forEach(b => b.onclick = () => { cur = b.dataset.d; location.hash = '#today'; });
   ['noon-on', 'noon-t', 'eve-on', 'eve-t'].forEach(i => $('lg-' + i).onchange = () => { Object.assign(state.reminders, readRem('lg')); save(); if (state.reminders.noon.on || state.reminders.eve.on) askNotif().then(() => renderLog()); });
   if ($('notif')) $('notif').onclick = () => askNotif().then(() => renderLog());
-  $('ics').onclick = () => {
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([icsFile()], { type: 'text/calendar' })); a.download = 'suivi-psy-rappels.ics'; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000); toast('Fichier agenda prêt : ouvre-le pour l’importer');
-  };
+  document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { pdfRange = +b.dataset.p; renderLog(); });
+  $('pdf').onclick = () => printReport(pdfRange);
   $('mq').onclick = () => startOnboarding(true);
   $('exp').onclick = () => {
     const blob = new Blob([JSON.stringify({ app: 'suivi-psy', version: 1, ...state }, null, 2)], { type: 'application/json' });
@@ -396,6 +389,43 @@ function renderLog() {
     route();
     toast('Toutes les données sont effacées', 'Annuler', () => { state = JSON.parse(backup); save(); route(); });
   };
+}
+
+/* ---------- Export PDF pour le psy (impression du rapport) ---------- */
+function reportHtml(n) {
+  const t = todayIso(), from = addDays(t, -(n - 1)), inds = myInd();
+  const days = Object.keys(state.entries).filter(d => d >= from && d <= t).sort();
+  const lab = (k, e) => e[k] == null ? '' : IND[k].labels[k === 's' ? e.s : e[k] - 1];
+  const rows = inds.map(k => {
+    const pts = series(k, n), vs = pts.filter(p => p.v != null).map(p => p.v);
+    const prev = mean(series(k, n * 2).slice(0, n).filter(p => p.v != null).map(p => p.v)), cu = mean(vs);
+    const d = cu != null && prev != null ? cu - prev : null;
+    return { k, pts, cu, d, nb: vs.length, mn: vs.length ? Math.min(...vs) : null, mx: vs.length ? Math.max(...vs) : null };
+  });
+  const tagCount = {}; days.forEach(d => (state.entries[d].tags || []).forEach(g => tagCount[g] = (tagCount[g] || 0) + 1));
+  const tags = Object.entries(tagCount).sort((a, b) => b[1] - a[1]).map(([g, c]) => `${esc(g)} (${c} j)`).join(', ');
+  const f = (k, v) => v == null ? '–' : fmtAvg(k, v);
+  return `<h1>Suivi du ${esc(fmtShort(from))} au ${esc(fmtShort(t))} (${n} jours)</h1>
+    <p class="r-meta">Document généré le ${esc(new Date().toLocaleDateString('fr-FR', { dateStyle: 'long' }))} à partir des réponses saisies par la personne elle-même. ${days.length} jour${days.length > 1 ? 's' : ''} renseigné${days.length > 1 ? 's' : ''} sur ${n}.</p>
+    <h2>Synthèse</h2>
+    <table><thead><tr><th>Indicateur</th><th>Moyenne</th><th>Min – Max</th><th>Réponses</th><th>Évolution*</th></tr></thead><tbody>
+    ${rows.map(r => `<tr><td>${esc(IND[r.k].title)}</td><td>${f(r.k, r.cu)}</td><td>${r.mn == null ? '–' : fmtAvg(r.k, r.mn).replace('/5', '') + ' – ' + fmtAvg(r.k, r.mx)}</td><td>${r.nb}</td><td>${r.d == null ? '–' : Math.abs(r.d) < 0.05 ? 'stable' : (r.d > 0 ? '+' : '−') + num(Math.abs(r.d))}</td></tr>`).join('')}
+    </tbody></table>
+    <p class="r-note">Échelles de 1 à 5 (sommeil en heures). *Écart avec les ${n} jours précédents. Trait épais des courbes : moyenne glissante sur 7 jours.</p>
+    ${tags ? `<p><b>Repères les plus notés :</b> ${tags}.</p>` : ''}
+    <h2>Courbes</h2><div class="r-charts">${rows.map(r => r.nb ? `<figure class="chart" style="--c:var(${IND[r.k].c})"><figcaption>${esc(IND[r.k].title)}</figcaption>${chartSvg(r.k, r.pts).replace(/<div class="tip".*$/, '')}</figure>` : '').join('')}</div>
+    <h2>Journal jour par jour</h2>
+    <table class="r-log"><thead><tr><th>Date</th><th>Réponses</th><th>Repères et notes</th></tr></thead><tbody>
+    ${days.map(d => { const e = state.entries[d]; return `<tr><td>${esc(fromIso(d).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }))}</td><td>${inds.filter(k => e[k] != null).map(k => `${esc(IND[k].title)} : ${esc(lab(k, e))}${k === 's' && e.q != null ? ' (' + esc(IND.q.labels[e.q].toLowerCase()) + ')' : ''}`).join('<br>')}</td><td>${(e.tags || []).length ? '<i>' + (e.tags || []).map(esc).join(', ') + '</i><br>' : ''}${esc(e.note || '').replace(/\n/g, '<br>')}</td></tr>`; }).join('') || '<tr><td colspan="3">Aucune donnée sur cette période.</td></tr>'}
+    </tbody></table>
+    <p class="r-note">Ces informations sont des observations personnelles, données à titre indicatif. Elles ne constituent pas un diagnostic.</p>`;
+}
+function printReport(n) {
+  const el = $('report'); el.innerHTML = reportHtml(n); el.hidden = false;
+  document.body.classList.add('printing');
+  const done = () => { document.body.classList.remove('printing'); el.hidden = true; el.innerHTML = ''; removeEventListener('afterprint', done); };
+  addEventListener('afterprint', done);
+  try { setTimeout(() => window.print(), 100); } catch (e) { done(); toast('Impression indisponible ici'); }
 }
 
 /* ---------- Toast ---------- */

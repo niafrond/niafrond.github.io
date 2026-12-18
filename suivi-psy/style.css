@@ -252,3 +252,26 @@ textarea { background: #fff; border-color: transparent; }
 .rem-row span { flex: 1; font-size: .92rem; }
 .rem-row input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--slp); flex: none; }
 .rem-row input[type=time] { border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 8px 10px; min-height: 40px; }
+
+/* Export PDF (impression) */
+.pdfrow { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 4px; }
+.report { display: none; }
+@media print {
+  @page { size: A4; margin: 14mm; }
+  body.printing { background: #fff !important; color: #111; font-size: 10.5pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body.printing > *:not(#report) { display: none !important; }
+  body.printing #report { display: block; max-width: none; }
+  .report h1 { font: 800 18pt var(--display); margin: 0 0 4px; }
+  .report h2 { font: 800 12.5pt var(--display); margin: 18px 0 8px; padding-bottom: 3px; border-bottom: 2px solid #7753f0; break-after: avoid; }
+  .report p { margin: 4px 0; }
+  .r-meta, .r-note { color: #555; font-size: 9pt; }
+  .report table { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
+  .report th { text-align: left; background: #efeaff; padding: 5px 7px; }
+  .report td { padding: 5px 7px; border-bottom: 1px solid #ddd; vertical-align: top; }
+  .report tr { break-inside: avoid; }
+  .r-charts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; }
+  .r-charts figure { margin: 0; break-inside: avoid; }
+  .r-charts figcaption { font-weight: 700; font-size: 9.5pt; }
+  .report .chart text { font-size: 15px; fill: #444; }
+  .report .chart .grid { stroke: #ddd; }
+}
