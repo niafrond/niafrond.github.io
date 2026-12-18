@@ -1,7 +1,7 @@
 {
-  "name": "Suivi psy",
-  "short_name": "Suivi psy",
-  "description": "Carnet quotidien : anxiété, sommeil, élan pour les tâches. Données locales.",
+  "name": "Mood Track",
+  "short_name": "Mood Track",
+  "description": "Carnet personnel quotidien. Données locales.",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#fbf7f1",

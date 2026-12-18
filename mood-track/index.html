@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Suivi psy</title>
-<meta name="claude:search" content="Carnet de bord quotidien pour suivre son anxiété, son sommeil et sa capacité à se mettre aux tâches importantes. On règle trois curseurs, ajoute des repères et une note, puis on lit des courbes lissées sur 7, 30 ou 90 jours. Interface douce, pastel et épurée, avec météo intérieure, calendrier coloré et petit jardin, données gardées dans le navigateur et effaçables en un clic. Proche d'un journal d'humeur ou d'un mood tracker.">
+<title>Mood Track</title>
+<meta name="claude:search" content="Carnet de bord personnel pour suivre ses ressentis au quotidien. On répond à quelques questions à réponses toutes faites, on ajoute une note, puis on lit des courbes lissées sur 7, 30 ou 90 jours. Interface douce et colorée, avec calendrier, petit jardin et déverrouillage par le téléphone. Proche d'un mood tracker ou d'un journal personnel.">
 <meta name="theme-color" content="#fbf7f1">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -17,7 +17,7 @@
 <body>
 <main id="app" class="app">
   <header class="top">
-    <h1 class="brand">Suivi psy</h1>
+    <h1 class="brand">Mood Track</h1>
     <p class="privacy">Tout reste sur cet appareil</p>
   </header>
 
@@ -33,6 +33,7 @@
   <a href="#log" data-tab="log">Journal</a>
 </nav>
 
+<section id="lockscreen" class="lockscreen" hidden aria-label="Verrouillé"><div class="lock-orb"></div><h2>Mood Track</h2><p id="lockmsg">Déverrouille ton téléphone pour continuer.</p><button class="btn main" id="lockbtn">Déverrouiller</button></section>
 <div id="report" class="report" hidden></div>
 <div id="breath" class="breath" role="dialog" aria-label="Exercice de respiration" hidden></div>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
