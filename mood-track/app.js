@@ -374,21 +374,24 @@ function series(k, n) {
 const allPts = arr => arr.flatMap(p => p.pts);
 const mean = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
 
+/* Axe horizontal : deux créneaux par jour (matin puis soir). Créneau 2i = matin du jour i, 2i+1 = soir. */
+const CH = { W: 600, L: 34, R: 10 };
+const slotX = (slot, n) => CH.L + (slot + 0.5) * (CH.W - CH.L - CH.R) / (2 * n);
 function chartSvg(k, pts) {
-  const W = 600, H = 190, L = 34, R = 10, T = 10, B = 28, [lo, hi] = k === 's' ? [4, 9] : [1, 5];
-  const x = i => L + (pts.length === 1 ? 0 : i * (W - L - R) / (pts.length - 1));
+  const n = pts.length, { W, L, R } = CH, H = n <= 7 ? 204 : 190, T = 10, B = n <= 7 ? 42 : 28, [lo, hi] = k === 's' ? [4, 9] : [1, 5];
+  const step = (W - L - R) / (2 * n), dayX = i => slotX(2 * i, n) + step / 2;
   const y = v => T + (hi - v) / (hi - lo) * (H - T - B);
   let g = (k === 's' ? [5, 7, 9] : [1, 3, 5]).map(t => `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}"/><text x="${L - 6}" y="${y(t) + 4}" text-anchor="end">${t}</text>`).join('');
-  const lab = [0, Math.floor((pts.length - 1) / 2), pts.length - 1];
-  g += lab.map((i, j) => `<text x="${x(i)}" y="${H - 6}" text-anchor="${j === 0 ? 'start' : j === 2 ? 'end' : 'middle'}">${fmtShort(pts[i].d)}</text>`).join('');
-  const r = pts.length > 45 ? 3.5 : 5, off = p => (p.mo != null && p.ev != null) ? r * 0.6 : 0;
-  const dots = pts.map((p, i) => (p.mo == null ? '' : `<circle class="dot" cx="${x(i) - off(p)}" cy="${y(p.mo)}" r="${r}"/>`) + (p.ev == null ? '' : `<circle class="dot ev" cx="${x(i) + off(p)}" cy="${y(p.ev)}" r="${r}"/>`)).join('');
-  let path = '', seg = [];
-  const segs = [];
-  pts.forEach((p, i) => { if (p.m == null) return; seg.push([x(i), y(p.m)]); });
-  if (seg.length > 1) path = `<path class="avg" d="M${seg.map(s => s.map(n => n.toFixed(1)).join(' ')).join(' L')}"/>`;
+  if (n <= 31) g += pts.map((p, i) => i ? `<line class="daysep" x1="${L + 2 * i * step}" x2="${L + 2 * i * step}" y1="${T}" y2="${H - B}"/>` : '').join('');
+  const labDays = n <= 14 ? pts.map((p, i) => i) : [0, Math.floor((n - 1) / 2), n - 1];
+  g += labDays.map((i, j) => `<text x="${dayX(i)}" y="${H - (n <= 7 ? 22 : 6)}" text-anchor="${n <= 14 ? 'middle' : j === 0 ? 'start' : j === 2 ? 'end' : 'middle'}">${fmtShort(pts[i].d)}</text>`).join('');
+  if (n <= 7) g += pts.map((p, i) => `<text class="mom" x="${slotX(2 * i, n)}" y="${H - 6}" text-anchor="middle">matin</text><text class="mom" x="${slotX(2 * i + 1, n)}" y="${H - 6}" text-anchor="middle">soir</text>`).join('');
+  const r = n > 45 ? 2.5 : n > 20 ? 3.5 : 5, sw = r < 4 ? 1.6 : 2.5;
+  const dots = pts.map((p, i) => (p.mo == null ? '' : `<circle class="dot" cx="${slotX(2 * i, n)}" cy="${y(p.mo)}" r="${r}"/>`) + (p.ev == null ? '' : `<circle class="dot ev" cx="${slotX(2 * i + 1, n)}" cy="${y(p.ev)}" r="${r}" style="stroke-width:${sw}"/>`)).join('');
+  const seg = []; pts.forEach((p, i) => { if (p.m != null) seg.push([dayX(i), y(p.m)]); });
+  const path = seg.length > 1 ? `<path class="avg" d="M${seg.map(s => s.map(v => v.toFixed(1)).join(' ')).join(' L')}"/>` : '';
   const last = [...pts].map((p, i) => ({ p, i })).filter(o => o.p.m != null).pop();
-  const end = last ? `<circle class="end" cx="${x(last.i)}" cy="${y(last.p.m)}" r="5.5"/>` : '';
+  const end = last ? `<circle class="end" cx="${dayX(last.i)}" cy="${y(last.p.m)}" r="5.5"/>` : '';
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Courbe ${IND[k].title}">${g}${dots}${path}${end}<line class="cross" y1="${T}" y2="${H - B}" x1="-10" x2="-10"/></svg><div class="tip" hidden></div>`;
 }
 
@@ -470,15 +473,16 @@ function renderTrends() {
     const k = el.dataset.k, svg = el.querySelector('svg'); if (!svg) return;
     const pts = series(k, range), tip = el.querySelector('.tip'), cross = svg.querySelector('.cross');
     const move = ev => {
-      const r = svg.getBoundingClientRect(); const px = (ev.clientX - r.left) / r.width * 600;
-      const i = Math.max(0, Math.min(pts.length - 1, Math.round((px - 34) / (600 - 44) * (pts.length - 1))));
-      const p = pts[i], X = 34 + (pts.length === 1 ? 0 : i * (600 - 44) / (pts.length - 1));
+      const r = svg.getBoundingClientRect(), n = pts.length; const px = (ev.clientX - r.left) / r.width * CH.W;
+      const slot = Math.max(0, Math.min(2 * n - 1, Math.floor((px - CH.L) / ((CH.W - CH.L - CH.R) / (2 * n))))), i = slot >> 1, soir = slot & 1;
+      const p = pts[i], X = slotX(slot, n);
       cross.setAttribute('x1', X); cross.setAttribute('x2', X); cross.style.opacity = 1;
-      const e = getEntry(p.d);
-      let t = `<b>${esc(fmtShort(p.d))}</b><br>${p.v == null ? 'Pas de réponse' : (k === 's' ? esc(IND.s.labels[e.s] + (e.q != null ? ' · ' + IND.q.labels[e.q].toLowerCase() : '')) : (e[k] != null && evOf(e, k) != null ? `Matin : ${esc(IND[k].labels[e[k] - 1])}<br>Soir : ${esc(IND[k].labels[evOf(e, k) - 1])}` : esc(lblEntry(e, k))))}`;
+      const e = getEntry(p.d) || {};
+      const one = k === 's' ? (e.s == null ? null : esc(IND.s.labels[e.s] + (e.q != null ? ' · ' + IND.q.labels[e.q].toLowerCase() : ''))) : (soir ? (evOf(e, k) == null ? null : esc(IND[k].labels[evOf(e, k) - 1])) : (e[k] == null ? null : esc(IND[k].labels[e[k] - 1])));
+      let t = `<b>${esc(fmtShort(p.d))}${k === 's' ? '' : soir ? ' soir' : ' matin'}</b><br>${one == null ? 'Pas de réponse' : one}`;
       if (p.m != null) t += `<br>Moyenne 7 j : ${fmtAvg(k, p.m)}`;
       tip.innerHTML = t; tip.hidden = false;
-      tip.style.left = Math.max(60, Math.min(r.width - 60, X / 600 * r.width)) + 'px'; tip.style.top = '4px';
+      tip.style.left = Math.max(60, Math.min(r.width - 60, X / CH.W * r.width)) + 'px'; tip.style.top = '4px';
     };
     el.onpointermove = move; el.onpointerdown = move;
     el.onpointerleave = () => { tip.hidden = true; cross.style.opacity = 0; cross.setAttribute('x1', -10); cross.setAttribute('x2', -10); };
