@@ -63,3 +63,5 @@ Carnet de bord quotidien pour un suivi psychologique : anxiété, sommeil, capac
 - 2026-12-18 (calendrier matin/soir) : dans le calendrier du mois, le matin et le soir sont deux données distinctes, sans moyenne : un jour renseigné aux deux moments est coupé en deux (moitié gauche = matin, moitié droite = soir), un jour avec le seul matin est coloré en entier, un jour avec le seul soir a sa moitié gauche vierge. Les courbes de tendance gardent la moyenne glissante matin/soir.
 
 - 2026-12-18 (courbes matin/soir) : sur les courbes de tendance, matin et soir sont deux points distincts par jour (point plein = matin, cercle = soir, légèrement décalés quand les deux existent). La moyenne glissante 7 jours, la moyenne de la période et l'écart avec la période précédente comptent chaque point comme une donnée (matin et soir séparés). Même lecture dans le PDF. Le sommeil reste un point par jour.
+
+- 2026-12-18 (graphes) : la sélection de texte est désactivée sur les graphes (`user-select: none`, pas de menu contextuel de sélection au toucher long), pour que glisser le doigt ou la souris serve uniquement à lire les infobulles.

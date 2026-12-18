@@ -319,3 +319,7 @@ body.locked > *:not(#lockscreen) { display: none !important; }
 .ev-input { width: 100%; border: 0; border-radius: 14px; padding: 12px 14px; background: #fff; min-height: 46px; }
 
 .chart .dot.ev { fill: var(--surface, #fff); stroke: var(--c); stroke-width: 2.5; opacity: .95; }
+
+/* Pas de sélection de texte sur les graphes (le toucher sert à lire les infobulles) */
+.chart, .chart * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.chart svg { cursor: crosshair; }
