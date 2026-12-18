@@ -398,11 +398,15 @@ function chartSvg(k, pts) {
   if (n <= 7) g += pts.map((p, i) => `<text class="mom" x="${slotX(2 * i, n)}" y="${H - 6}" text-anchor="middle">matin</text><text class="mom" x="${slotX(2 * i + 1, n)}" y="${H - 6}" text-anchor="middle">soir</text>`).join('');
   const r = n > 45 ? 2.5 : n > 20 ? 3.5 : 5, sw = r < 4 ? 1.6 : 2.5;
   const dots = pts.map((p, i) => (p.mo == null ? '' : `<circle class="dot" cx="${slotX(2 * i, n)}" cy="${y(p.mo)}" r="${r}"/>`) + (p.ev == null ? '' : `<circle class="dot ev" cx="${slotX(2 * i + 1, n)}" cy="${y(p.ev)}" r="${r}" style="stroke-width:${sw}"/>`)).join('');
+  /* courbe point à point (jour le jour) : relie les réponses consécutives, coupée après plus d'un jour sans réponse */
+  const raws = []; pts.forEach((p, i) => { if (p.mo != null) raws.push([2 * i, p.mo]); if (p.ev != null) raws.push([2 * i + 1, p.ev]); });
+  const runs = []; raws.forEach((q, j) => { if (j && q[0] - raws[j - 1][0] <= 4) runs[runs.length - 1].push(q); else runs.push([q]); });
+  const rawPath = runs.filter(rn => rn.length > 1).map(rn => `<path class="raw" d="M${rn.map(([sl, v]) => slotX(sl, n).toFixed(1) + ' ' + y(v).toFixed(1)).join(' L')}"/>`).join('');
   const sm = slotMeans(pts), seg = []; sm.forEach((m, j) => { if (m != null) seg.push([slotX(j, n), y(m)]); });
   const path = seg.length > 1 ? `<path class="avg" d="M${seg.map(s => s.map(v => v.toFixed(1)).join(' ')).join(' L')}"/>` : '';
   const lj = sm.map((m, j) => m != null ? j : -1).filter(j => j >= 0).pop();
   const end = lj != null ? `<circle class="end" cx="${slotX(lj, n)}" cy="${y(sm[lj])}" r="5.5"/>` : '';
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Courbe ${IND[k].title}">${g}${dots}${path}${end}<line class="cross" y1="${T}" y2="${H - B}" x1="-10" x2="-10"/></svg><div class="tip" hidden></div>`;
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Courbe ${IND[k].title}">${g}${rawPath}${dots}${path}${end}<line class="cross" y1="${T}" y2="${H - B}" x1="-10" x2="-10"/></svg><div class="tip" hidden></div>`;
 }
 
 
@@ -464,7 +468,7 @@ function renderTrends() {
   if (!total) {
     html += `<article class="card"><p class="empty-note">Aucune donnée pour l’instant. Réponds aux questions de l’onglet Jour, les courbes apparaîtront ici.</p></article>`;
   } else {
-    html += `<p class="hint">Points pleins : le matin. Cercles : le soir (chaque moment compte comme une donnée). Trait épais : médiane glissante sur 7 jours, qui gomme les hauts et les bas d’une seule journée.</p>`;
+    html += `<p class="hint">Points pleins : le matin. Cercles : le soir. Ligne fine : tes réponses point à point. Trait épais : médiane glissante sur 7 jours, qui gomme les hauts et les bas d’une seule journée.</p>`;
     html += insight() + monthCal() + garden();
     myInd().forEach(k => {
       const pts = series(k, range);
@@ -602,7 +606,7 @@ function reportHtml(n) {
     <table><thead><tr><th>Indicateur</th><th>Médiane</th><th>Min – Max</th><th>Réponses</th><th>Évolution*</th></tr></thead><tbody>
     ${rows.map(r => `<tr><td>${esc(IND[r.k].title)}</td><td>${f(r.k, r.cu)}</td><td>${r.mn == null ? '–' : fmtAvg(r.k, r.mn).replace('/5', '') + ' – ' + fmtAvg(r.k, r.mx)}</td><td>${r.nb}</td><td>${r.d == null ? '–' : Math.abs(r.d) < 0.05 ? 'stable' : (r.d > 0 ? '+' : '−') + num(Math.abs(r.d))}</td></tr>`).join('')}
     </tbody></table>
-    <p class="r-note">Échelles de 1 à 5 (sommeil en heures). *Écart avec les ${n} jours précédents. Courbes : points pleins = matin, cercles = soir, trait épais = médiane glissante sur 7 jours (matin et soir comptés comme deux données).</p>
+    <p class="r-note">Échelles de 1 à 5 (sommeil en heures). *Écart avec les ${n} jours précédents. Courbes : points pleins = matin, cercles = soir, ligne fine = réponses point à point, trait épais = médiane glissante sur 7 jours (matin et soir comptés comme deux données).</p>
     ${tags ? `<p><b>Repères les plus notés :</b> ${tags}.</p>` : ''}
     <h2>Courbes</h2><div class="r-charts">${rows.map(r => r.nb ? `<figure class="chart" style="--c:var(${IND[r.k].c})"><figcaption>${esc(IND[r.k].title)}</figcaption>${chartSvg(r.k, r.pts).replace(/<div class="tip".*$/, '')}</figure>` : '').join('')}</div>
     <h2>Journal jour par jour</h2>
