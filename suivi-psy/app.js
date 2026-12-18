@@ -36,10 +36,11 @@ const DEFAULT_IND = ['a', 's', 'd'];
 const myInd = () => CAT_ORDER.filter(k => (state.profile ? state.profile.ind : DEFAULT_IND).includes(k));
 
 /* ---------- Données ---------- */
+const DEF_REM = () => ({ noon: { on: false, t: '12:30' }, eve: { on: false, t: '20:00' }, last: {} });
 let state = load();
-function blank() { return { entries: {}, tags: [], profile: null }; }
+function blank() { return { entries: {}, tags: [], profile: null, reminders: DEF_REM() }; }
 function load() {
-  try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && o.entries) return { entries: o.entries, tags: o.tags || [], profile: o.profile || (Object.keys(o.entries).length ? { ind: DEFAULT_IND } : null) }; } catch (e) {}
+  try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && o.entries) return { entries: o.entries, tags: o.tags || [], profile: o.profile || (Object.keys(o.entries).length ? { ind: DEFAULT_IND } : null), reminders: Object.assign(DEF_REM(), o.reminders || {}) }; } catch (e) {}
   return blank();
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); return true; } catch (e) { return false; } }
@@ -66,6 +67,52 @@ function patch(day, change) {
   const empty = !CAT_ORDER.some(k => e[k] != null) && e.q == null && !(e.tags && e.tags.length) && !(e.note && e.note.trim());
   if (empty) delete state.entries[day]; else state.entries[day] = e;
   save();
+}
+
+
+/* ---------- Rappels (midi, puis soir si rien n'a été saisi) ---------- */
+const hm = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+function doneToday() { const e = getEntry(todayIso()); return !!e && CAT_ORDER.some(k => e[k] != null); }
+function dueReminder() {
+  const r = state.reminders; if (!state.profile || doneToday()) return null;
+  const n = nowMin();
+  if (r.eve.on && n >= hm(r.eve.t)) return 'eve';
+  if (r.noon.on && n >= hm(r.noon.t)) return 'noon';
+  return null;
+}
+const REM_TXT = {
+  noon: ['C’est le moment de ton point', 'Deux minutes pour toi : comment se passe ta journée ?'],
+  eve: ['Ton point du jour t’attend', 'Tu n’as pas encore répondu aujourd’hui. Quelques touches suffisent, sans pression.']
+};
+async function notify(kind) {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  const [title, body] = REM_TXT[kind], opts = { body, icon: 'icon.svg', tag: 'suivi-psy-' + kind };
+  try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); reg ? reg.showNotification(title, opts) : new Notification(title, opts); } catch (e) {}
+}
+function tick() {
+  const k = dueReminder(); if (!k) return;
+  const t = todayIso();
+  if (state.reminders.last[k] !== t) { state.reminders.last[k] = t; save(); notify(k); }
+  if (!$('view-today').hidden && !ob && cur === t && !$('remind')) renderToday();
+}
+async function askNotif() {
+  if (!('Notification' in window) || Notification.permission !== 'default') return Notification && Notification.permission;
+  try { return await Notification.requestPermission(); } catch (e) { return 'denied'; }
+}
+function icsFile() {
+  const d = todayIso().replace(/-/g, ''), url = location.href.split('#')[0];
+  const ev = (id, t, title, desc) => ['BEGIN:VEVENT', `UID:suivi-psy-${id}@local`, `DTSTAMP:${d}T000000Z`, `DTSTART:${d}T${t.replace(':', '')}00`, 'DURATION:PT10M', 'RRULE:FREQ=DAILY', `SUMMARY:${title}`, `DESCRIPTION:${desc}\\n${url}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${title}`, 'TRIGGER:PT0S', 'END:VALARM', 'END:VEVENT'].join('\r\n');
+  const r = state.reminders;
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Suivi psy//FR', ev('noon', r.noon.t, 'Mon point du jour', 'Quelques touches pour noter comment ça va.'), ev('eve', r.eve.t, 'Mon point du jour (si pas encore fait)', 'À ignorer si tu as déjà fait ton point aujourd’hui.'), 'END:VCALENDAR'].join('\r\n');
+}
+function remHtml(r, ids) {
+  return `<label class="rem-row"><input type="checkbox" id="${ids}-noon-on" ${r.noon.on ? 'checked' : ''}><span>Rappel de midi</span><input type="time" id="${ids}-noon-t" value="${r.noon.t}" aria-label="Heure du rappel de midi"></label>
+    <label class="rem-row"><input type="checkbox" id="${ids}-eve-on" ${r.eve.on ? 'checked' : ''}><span>Rappel du soir, seulement si rien n’a été saisi</span><input type="time" id="${ids}-eve-t" value="${r.eve.t}" aria-label="Heure du rappel du soir"></label>`;
+}
+function readRem(ids) {
+  const g = i => $(`${ids}-${i}`);
+  return { noon: { on: g('noon-on').checked, t: g('noon-t').value || '12:30' }, eve: { on: g('eve-on').checked, t: g('eve-t').value || '20:00' } };
 }
 
 /* ---------- Vue Jour ---------- */
@@ -129,10 +176,13 @@ function renderToday() {
   const done = inds.filter(k => e[k] != null).length;
   const wl = e.a != null ? e.a : e.m != null ? [0, 5, 4, 2, 1, 1][e.m] : null;
   const gap = daysSinceLast();
+  const due = isToday ? dueReminder() : null;
+  const banner = due ? `<article class="card remind" id="remind"><h3>${REM_TXT[due][0]}</h3><p>${REM_TXT[due][1]}</p></article>` : '';
   const hero = isToday ? `<article class="card hero">${weather(wl)}<div><h2>${greeting()} !</h2><p>${wl == null && gap > 2 ? 'Content de te revoir. Il n’y a pas de bonne ou de mauvaise réponse.' : esc(WX_TXT[wl == null ? 0 : wl])}</p>
       <div class="hero-actions"><button class="btn soft" id="breathe">Respirer 1 minute</button></div></div></article>` : '';
   $('view-today').innerHTML = `
     ${hero}
+    ${banner}
     <div class="daynav">
       <button class="icon-btn" id="prev" aria-label="Jour précédent"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
       <h2>${isToday ? 'Ton check-in' : esc(fmtLong(cur))}<small>${isToday ? esc(fmtLong(cur)) + ' · ' : ''}${done} réponse${done > 1 ? 's' : ''} sur ${inds.length}, toutes facultatives</small></h2>
@@ -308,12 +358,22 @@ function renderLog() {
       ${(e.tags || []).length ? `<div class="log-tags">${e.tags.map(t => `<span class="tagmini">${esc(t)}</span>`).join('')}</div>` : ''}
       ${(e.note || '').trim() ? `<p class="log-note">${esc(e.note)}</p>` : ''}</button>`;
   }).join('') : `<article class="card"><p class="empty-note">${onlyNotes ? 'Aucune note pour l’instant.' : 'Le journal est vide pour l’instant.'}</p></article>`;
+  const perm = 'Notification' in window ? Notification.permission : 'unsupported';
+  html += `<article class="card"><h3 class="section-title">Rappels</h3>${remHtml(state.reminders, 'lg')}
+    <div class="data-actions" style="margin-top:12px">${perm === 'default' ? '<button class="btn" id="notif">Autoriser les notifications</button>' : ''}<button class="btn" id="ics">Ajouter à mon agenda</button></div>
+    <p class="hint" style="margin-top:10px">${perm === 'granted' ? 'Notifications autorisées. ' : perm === 'denied' ? 'Notifications bloquées dans ce navigateur. ' : perm === 'unsupported' ? 'Notifications non disponibles ici. ' : ''}Elles arrivent quand l’app est ouverte ou installée et active en arrière-plan. Pour une alarme garantie même app fermée, ajoute les rappels à ton agenda : ils se répéteront chaque jour.</p></article>`;
   html += `<article class="card"><h3 class="section-title">Mes données</h3><p class="hint" style="margin-bottom:12px">Elles ne quittent jamais ton navigateur. Exporte-les pour les montrer à ton psy ou en garder une copie.</p>
     <div class="data-actions"><button class="btn" id="mq">Mes questions</button><button class="btn" id="exp">Exporter</button><button class="btn" id="imp">Importer</button><button class="btn danger" id="wipe">Tout effacer</button></div>
     <input type="file" id="file" accept="application/json" hidden></article>`;
   $('view-log').innerHTML = html;
   document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { onlyNotes = b.dataset.f === 'notes'; renderLog(); });
   document.querySelectorAll('.log-item').forEach(b => b.onclick = () => { cur = b.dataset.d; location.hash = '#today'; });
+  ['noon-on', 'noon-t', 'eve-on', 'eve-t'].forEach(i => $('lg-' + i).onchange = () => { Object.assign(state.reminders, readRem('lg')); save(); if (state.reminders.noon.on || state.reminders.eve.on) askNotif().then(() => renderLog()); });
+  if ($('notif')) $('notif').onclick = () => askNotif().then(() => renderLog());
+  $('ics').onclick = () => {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([icsFile()], { type: 'text/calendar' })); a.download = 'suivi-psy-rappels.ics'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000); toast('Fichier agenda prêt : ouvre-le pour l’importer');
+  };
   $('mq').onclick = () => startOnboarding(true);
   $('exp').onclick = () => {
     const blob = new Blob([JSON.stringify({ app: 'suivi-psy', version: 1, ...state }, null, 2)], { type: 'application/json' });
@@ -325,7 +385,7 @@ function renderLog() {
     try {
       const o = JSON.parse(await ev.target.files[0].text());
       if (!o.entries) throw 0;
-      Object.assign(state.entries, o.entries); state.tags = [...new Set([...state.tags, ...(o.tags || [])])]; if (!state.profile && o.profile) state.profile = o.profile; save();
+      Object.assign(state.entries, o.entries); state.tags = [...new Set([...state.tags, ...(o.tags || [])])]; if (!state.profile && o.profile) state.profile = o.profile; if (o.reminders) Object.assign(state.reminders, o.reminders); save();
       toast('Données importées'); renderLog();
     } catch (e) { toast('Fichier illisible'); }
   };
@@ -350,7 +410,7 @@ function toast(msg, label, fn) {
 /* ---------- Onboarding : choisir ce que l'on veut suivre, sans nommer de trouble ---------- */
 let ob = null;
 function startOnboarding(editing) {
-  ob = { step: editing ? 2 : 1, themes: new Set(), ind: new Set(editing ? myInd() : []), editing: !!editing };
+  ob = { step: editing ? 2 : 1, themes: new Set(), ind: new Set(editing ? myInd() : []), editing: !!editing, rem: { noon: { on: true, t: '12:30' }, eve: { on: true, t: '20:00' } } };
   route();
 }
 function renderOnboarding() {
@@ -371,17 +431,21 @@ function renderOnboarding() {
     el.innerHTML = `<div class="onb"><h2>Tes questions du jour</h2>
       <p class="lead">${n} question${n > 1 ? 's' : ''} sélectionnée${n > 1 ? 's' : ''}. Entre 4 et 6, ça se fait en moins d’une minute. Décoche ou ajoute ce que tu veux.</p>
       ${CAT_ORDER.map(k => `<button type="button" class="ind-row" data-k="${k}" style="--t:var(${IND[k].t})" aria-pressed="${ob.ind.has(k)}"><span class="tick">✓</span><div><b>${IND[k].title}</b><small>${esc(IND[k].ask)}</small></div></button>`).join('')}
+      ${ob.editing ? '' : `<h3 class="section-title" style="margin:8px 0 0">Rappels</h3><div class="card">${remHtml(ob.rem, 'ob')}<p class="hint" style="margin-top:8px">Une notification te rappelle de saisir tes réponses. Modifiable plus tard dans le Journal.</p></div>`}
       <button class="btn main" id="ogo" ${n && !onlySleep ? '' : 'disabled'}>${ob.editing ? 'Enregistrer' : 'Commencer'}</button>
       <button class="linkbtn" id="oback" style="align-self:center">${ob.editing ? 'Annuler' : 'Retour'}</button></div>`;
-    el.querySelectorAll('.ind-row').forEach(b => b.onclick = () => { const k = b.dataset.k; ob.ind.has(k) ? ob.ind.delete(k) : ob.ind.add(k); renderOnboarding(); });
+    el.querySelectorAll('.ind-row').forEach(b => b.onclick = () => { const k = b.dataset.k; if (!ob.editing) ob.rem = readRem('ob'); ob.ind.has(k) ? ob.ind.delete(k) : ob.ind.add(k); renderOnboarding(); });
     $('oback').onclick = () => { if (ob.editing) { ob = null; location.hash = '#log'; route(); } else { ob.step = 1; renderOnboarding(); } };
-    $('ogo').onclick = () => { state.profile = { ind: CAT_ORDER.filter(k => ob.ind.has(k)) }; save(); ob = null; location.hash = '#today'; route(); };
+    $('ogo').onclick = () => {
+      state.profile = { ind: CAT_ORDER.filter(k => ob.ind.has(k)) };
+      if (!ob.editing) { const r = readRem('ob'); Object.assign(state.reminders, r); state.reminders.last = {}; if (r.noon.on || r.eve.on) askNotif(); }
+      save(); ob = null; location.hash = '#today'; route(); };
   }
 }
 
 /* ---------- Routage ---------- */
 function route() {
-  if (!state.profile && !ob) ob = { step: 1, themes: new Set(), ind: new Set(), editing: false };
+  if (!state.profile && !ob) ob = { step: 1, themes: new Set(), ind: new Set(), editing: false, rem: { noon: { on: true, t: '12:30' }, eve: { on: true, t: '20:00' } } };
   const onboarding = !!ob;
   document.querySelector('.tabs').hidden = onboarding;
   $('view-onboard').hidden = !onboarding;
@@ -392,5 +456,6 @@ function route() {
   window.scrollTo(0, 0);
 }
 addEventListener('hashchange', route);
+setInterval(tick, 30000); document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); }); setTimeout(tick, 1500);
 route();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
