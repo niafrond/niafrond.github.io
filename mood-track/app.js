@@ -393,12 +393,16 @@ function monthCal() {
   let cells = ['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(d => `<div class="dow">${d}</div>`).join('') + '<button class="pad" disabled aria-hidden="true"></button>'.repeat(lead);
   for (let d = 1; d <= nd; d++) {
     const k = `${y}-${pad(m + 1)}-${pad(d)}`, e = getEntry(k), future = k > todayIso();
-    const rv = e ? (mk === 's' ? e.s : raw(e, mk)) : null, lv = rv != null ? Math.round(rv) - (mk === 's' ? 0 : 1) : null;
-    const col = lv != null && lv >= 0 ? ` style="background:var(${pal[lv]});color:#231f2e;font-weight:700"` : '';
-    cells += `<button type="button" data-d="${k}"${col} class="${e ? 'has' : ''}${k === todayIso() ? ' today' : ''}" ${future ? 'disabled' : ''} aria-label="${esc(fmtLong(k))}${lv != null && lv >= 0 ? ', ' + IND[mk].labels[lv] : ''}">${d}</button>`;
+    /* matin et soir sont deux données distinctes : moitié gauche = matin, moitié droite = soir */
+    const mi = e ? (mk === 's' ? e.s : (e[mk] == null ? null : e[mk] - 1)) : null, ei = e && mk !== 's' && evOf(e, mk) != null ? evOf(e, mk) - 1 : null;
+    const cv = i => `var(${pal[i]})`;
+    const bg = mi != null && ei != null ? `linear-gradient(90deg, ${cv(mi)} 50%, ${cv(ei)} 50%)` : mi != null ? cv(mi) : ei != null ? `linear-gradient(90deg, #fff 50%, ${cv(ei)} 50%)` : null;
+    const col = bg ? ` style="background:${bg};color:#231f2e;font-weight:700"` : '';
+    const desc = [mi != null ? 'matin : ' + IND[mk].labels[mi] : '', ei != null ? 'soir : ' + IND[mk].labels[ei] : ''].filter(Boolean).join(', ');
+    cells += `<button type="button" data-d="${k}"${col} class="${e ? 'has' : ''}${k === todayIso() ? ' today' : ''}" ${future ? 'disabled' : ''} aria-label="${esc(fmtLong(k))}${desc ? ', ' + esc(desc) : ''}">${d}</button>`;
   }
   return `<article class="card sky"><h3 class="section-title">${esc(t.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }))} · ${esc(IND[mk].title.toLowerCase())}</h3><div class="cal">${cells}</div>
-    <div class="legend">${esc(IND[mk].labels[0])} ${pal.map(v => `<i style="background:var(${v})"></i>`).join('')} ${esc(IND[mk].labels[4])}</div></article>`;
+    <div class="legend">${esc(IND[mk].labels[0])} ${pal.map(v => `<i style="background:var(${v})"></i>`).join('')} ${esc(IND[mk].labels[4])}</div><p class="hint" style="margin:8px 0 0">Un jour renseigné matin et soir est coupé en deux : moitié gauche le matin, moitié droite le soir.</p></article>`;
 }
 
 function plant(n) {
