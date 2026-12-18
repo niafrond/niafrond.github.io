@@ -326,3 +326,5 @@ body.locked > *:not(#lockscreen) { display: none !important; }
 
 .chart .daysep { stroke: var(--line); stroke-width: 1; stroke-dasharray: 2 4; }
 .chart text.mom { font-size: 12px; opacity: .8; }
+
+.chart .raw { fill: none; stroke: var(--c); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; opacity: .55; }
