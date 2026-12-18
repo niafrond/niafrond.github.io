@@ -1,0 +1,33 @@
+# suivi-psy — Spécifications
+
+Carnet de bord quotidien pour un suivi psychologique : anxiété, sommeil, capacité à se mettre aux tâches importantes. 100 % local (`localStorage`, clé `suivi-psy:v1`), aucune requête réseau hors mesure d'audience.
+
+- 2026-12-18 (création) :
+  - Saisie du jour sans réfléchir : 3 questions à réponses toutes faites, un seul toucher chacune (re-toucher désélectionne). Anxiété (5 niveaux, de « Très calme » à « Très tendu »), sommeil (durée en 5 tranches + 3 choix de qualité), tâches importantes (5 niveaux, de « Impossible » à « Facile »).
+  - Facultatif : repères du jour (pastilles, ajout de repères personnalisés) et note libre (enregistrement automatique).
+  - Navigation jour précédent/suivant pour compléter un jour passé.
+  - Onglet Tendances : 7/30/90 jours, un graphique par mesure (points quotidiens + moyenne glissante 7 jours pour lisser, moyenne de la période et écart avec la période précédente, infobulle au survol/toucher).
+  - Onglet Journal : liste des jours (filtre « Avec note »), toucher pour rouvrir un jour ; export/import JSON ; « Tout effacer » en un clic avec bouton Annuler 8 s.
+  - Thème clair/sombre automatique, PWA hors-ligne (`sw.js`).
+  - Modèle d'une entrée : `a` (1-5), `s` (0-4, tranche d'heures), `q` (0-2), `d` (1-5), `tags[]`, `note`, `ts`.
+
+- 2026-12-18 (refonte « Moodly », très coloré, thème clair uniquement) :
+  - Pas de thème sombre. Fond crème avec dégradés vifs ; chaque carte a sa teinte (anxiété pêche, sommeil lavande, tâches menthe, repères/journal ciel), réponses sélectionnées en couleur pleine, pastilles multicolores. Police Plus Jakarta Sans.
+  - Accueil : carte d'en-tête dégradée avec salutation, « météo intérieure » (soleil → averses selon l'anxiété du jour) et exercice « Respirer 1 minute » (6 cycles inspire 4 s / expire 6 s). Message bienveillant au retour après plusieurs jours d'absence.
+  - Journal : questions guidées tournantes (« Qu'est-ce qui t'a fait sourire… »), bouton « Autre question ». Toutes les réponses restent facultatives.
+  - Tendances : phrase de tendance sommeil ↔ énergie/anxiété (formulée comme tendance, jamais comme diagnostic ; affichée seulement avec ≥ 3 jours de bon et de mauvais sommeil et un écart ≥ 0,5), calendrier du mois coloré par anxiété (toucher un jour l'ouvre), jardin des 28 derniers jours (une plante par jour, qui grandit avec le nombre de réponses).
+  - Non retenu : notes vocales, photos, compagnon virtuel (hors périmètre local et léger).
+
+- 2026-12-18 (onboarding et indicateurs au choix) :
+  - Au premier lancement (ou après « Tout effacer »), l'onboarding demande « Qu'est-ce que tu aimerais mieux comprendre de toi ? » avec des thèmes formulés en ressentis, sans aucun nom de trouble : Mon anxiété, Ma concentration, Mon moral et mes envies, Mes hauts et mes bas, Je ne sais pas encore. Plusieurs thèmes possibles ; mention « aucun diagnostic, ne remplace pas un avis médical ».
+  - Chaque thème active des indicateurs adaptés (étape 2, modifiables un par un, au moins un indicateur hors sommeil) : anxiété (`a`), pensées en boucle (`r`), tensions du corps (`t`), tâches importantes (`d`), concentration (`f`), agitation intérieure (`g`), humeur bas↔haut (`m`), envie (`p`), énergie épuisement↔débordant (`e`), rythme des pensées lent↔rapide (`v`), irritabilité (`i`), sommeil (`s` + qualité `q`). Les échelles « à milieu normal » (`m`, `e`, `v`) couvrent les variations dans les deux sens.
+  - Profil stocké dans `state.profile.ind` ; les données existantes sans profil reçoivent le profil par défaut `a`, `s`, `d` (sans onboarding). « Mes questions » dans le Journal rouvre l'étape 2. Le profil est exporté/importé avec les données.
+  - Tout est générique : questions du jour, graphiques, calendrier (indicateur principal : anxiété, sinon humeur, sinon le premier ; palette neg/pos/mid), jardin (plante selon la part de questions répondues), tendance sommeil ↔ indicateurs (écart ≥ 0,6, 2 plus marqués).
+
+- 2026-12-18 (rappels) :
+  - Deux rappels réglables : midi (12:30 par défaut) et soir (20:00), le soir uniquement si rien n'a été saisi aujourd'hui (« saisi » = au moins une réponse). Réglés à l'étape 2 de l'onboarding (activés par défaut) puis dans la carte « Rappels » du Journal. Stockés dans `state.reminders` (`noon`, `eve`, `last`), exportés/importés.
+  - Trois niveaux, car une app web sans serveur ne peut pas se réveiller fermée : (1) carte de rappel affichée sur l'écran Jour dès que l'heure est passée et que rien n'est saisi (disparaît dès la première réponse) ; (2) notification (API Notification via le service worker, `notificationclick` ramène l'app) vérifiée toutes les 30 s et au retour de l'onglet, une seule fois par rappel et par jour, permission demandée au clic ; (3) export `suivi-psy-rappels.ics` (deux événements quotidiens avec alarme) à importer dans l'agenda du téléphone pour une alarme garantie app fermée.
+
+- 2026-12-18 (rappels par notifications seules, export PDF) :
+  - Export agenda `.ics` retiré : les rappels passent uniquement par les notifications (plus la carte de rappel dans l'app).
+  - Export PDF pour le psy (Journal > « Exporter en PDF pour mon psy », 30 ou 90 jours) : rapport A4 généré côté navigateur puis imprimé (« Enregistrer au format PDF ») avec synthèse (moyenne, min–max, nombre de réponses, évolution vs période précédente), repères les plus notés, courbes avec moyenne glissante 7 jours, journal jour par jour (réponses, repères, notes) et mention « observations personnelles, pas un diagnostic ». Feuille de style `@media print` dédiée, aucune donnée ne quitte l'appareil.
