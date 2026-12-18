@@ -38,9 +38,9 @@ const myInd = () => CAT_ORDER.filter(k => (state.profile ? state.profile.ind : D
 /* ---------- Données ---------- */
 const DEF_REM = () => ({ noon: { on: false, t: '12:30' }, eve: { on: false, t: '20:00' }, last: {} });
 let state = load();
-function blank() { return { entries: {}, tags: [], profile: null, reminders: DEF_REM() }; }
+function blank() { return { entries: {}, tags: [], profile: null, reminders: DEF_REM(), priv: {}, lock: null }; }
 function load() {
-  try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && o.entries) return { entries: o.entries, tags: o.tags || [], profile: o.profile || (Object.keys(o.entries).length ? { ind: DEFAULT_IND } : null), reminders: Object.assign(DEF_REM(), o.reminders || {}) }; } catch (e) {}
+  try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && o.entries) return { entries: o.entries, tags: o.tags || [], profile: o.profile || (Object.keys(o.entries).length ? { ind: DEFAULT_IND } : null), reminders: Object.assign(DEF_REM(), o.reminders || {}), priv: o.priv || {}, lock: o.lock || null }; } catch (e) {}
   return blank();
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); return true; } catch (e) { return false; } }
@@ -107,6 +107,71 @@ function remHtml(r, ids) {
 function readRem(ids) {
   const g = i => $(`${ids}-${i}`);
   return { noon: { on: g('noon-on').checked, t: g('noon-t').value || '12:30' }, eve: { on: g('eve-on').checked, t: g('eve-t').value || '20:00' } };
+}
+
+
+/* ---------- Notes privées : chiffrées, lisibles seulement après déverrouillage du téléphone (WebAuthn) ---------- */
+let unlocked = false, idleT = null, privCache = {}, privSaving = Promise.resolve();
+const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const idb = () => new Promise((res, rej) => { const r = indexedDB.open('suivi-psy-keys', 1); r.onupgradeneeded = () => r.result.createObjectStore('k'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+async function idbOp(mode, fn) { const db = await idb(); return new Promise((res, rej) => { const tx = db.transaction('k', mode); const rq = fn(tx.objectStore('k')); tx.oncomplete = () => res(rq && rq.result); tx.onerror = () => rej(tx.error); }); }
+async function cryptoKey() {
+  let k = await idbOp('readonly', s => s.get('main'));
+  if (!k) { k = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']); await idbOp('readwrite', s => s.put(k, 'main')); }
+  return k;
+}
+async function encText(text) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await cryptoKey(), new TextEncoder().encode(text));
+  return { iv: b64(iv), ct: b64(ct) };
+}
+async function decText(o) {
+  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(o.iv) }, await cryptoKey(), unb64(o.ct));
+  return new TextDecoder().decode(pt);
+}
+const rnd = n => crypto.getRandomValues(new Uint8Array(n));
+const lockSupported = () => !!(window.PublicKeyCredential && window.isSecureContext && crypto.subtle && window.indexedDB);
+async function enrollLock() {
+  const cred = await navigator.credentials.create({ publicKey: { challenge: rnd(32), rp: { name: 'Suivi psy' }, user: { id: rnd(16), name: 'suivi-psy', displayName: 'Suivi psy' },
+    pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }], timeout: 60000,
+    authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' } } });
+  state.lock = { id: b64(cred.rawId) }; save();
+}
+async function unlockNow() {
+  await navigator.credentials.get({ publicKey: { challenge: rnd(32), allowCredentials: [{ type: 'public-key', id: unb64(state.lock.id) }], userVerification: 'required', timeout: 60000 } });
+  unlocked = true; bumpIdle();
+}
+function bumpIdle() { clearTimeout(idleT); if (unlocked) idleT = setTimeout(() => lockNow(true), 3 * 60 * 1000); }
+function lockNow(render) {
+  unlocked = false; privCache = {}; clearTimeout(idleT);
+  if (render) privSaving.then(() => { if (!ob && $('view-today') && !$('view-today').hidden) renderToday(); });
+}
+const LOCK_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+function privCard() {
+  const head = `<div class="priv-head">${LOCK_SVG}<div><h3>Note privée</h3><p>Jamais dans le PDF ni dans l’export. Lisible seulement après déverrouillage du téléphone.</p></div></div>`;
+  if (!lockSupported()) return `<article class="card priv" id="privcard">${head}<p class="priv-msg">Indisponible ici : il faut ouvrir l’app en https dans un navigateur qui gère le verrouillage du téléphone.</p></article>`;
+  if (!state.lock) return `<article class="card priv" id="privcard">${head}<button class="btn" id="privon">Activer avec le verrouillage du téléphone</button></article>`;
+  if (!unlocked) return `<article class="card priv" id="privcard">${head}<p class="priv-msg">${state.priv[cur] ? 'Une note privée existe pour ce jour.' : 'Verrouillée.'}</p><button class="btn" id="privunlock">Déverrouiller</button></article>`;
+  return `<article class="card priv" id="privcard">${head}<textarea id="privnote" aria-label="Note privée" placeholder="Ce que tu écris ici reste pour toi seul·e." disabled></textarea>
+    <div class="data-actions" style="margin-top:10px"><button class="btn" id="privlock">Verrouiller</button></div></article>`;
+}
+async function bindPriv() {
+  const day = cur, guard = fn => async () => { try { await fn(); } catch (e) { toast(e && e.name === 'NotAllowedError' ? 'Déverrouillage annulé' : 'Verrouillage du téléphone indisponible'); } };
+  if ($('privon')) $('privon').onclick = guard(async () => { await enrollLock(); await unlockNow(); renderToday(); });
+  if ($('privunlock')) $('privunlock').onclick = guard(async () => { await unlockNow(); renderToday(); });
+  if ($('privlock')) $('privlock').onclick = () => lockNow(true);
+  const ta = $('privnote'); if (!ta) return;
+  try { if (privCache[day] === undefined) privCache[day] = state.priv[day] ? await decText(state.priv[day]) : ''; } catch (e) { privCache[day] = ''; toast('Impossible de relire cette note sur cet appareil'); }
+  if (cur !== day || !$('privnote')) return;
+  ta.value = privCache[day]; ta.disabled = false;
+  const flush = () => {
+    const txt = privCache[day]; if (txt == null) return;
+    privSaving = privSaving.then(async () => { if (!txt.trim()) delete state.priv[day]; else state.priv[day] = await encText(txt); save(); }).catch(() => {});
+  };
+  let t;
+  ta.oninput = () => { privCache[day] = ta.value; bumpIdle(); clearTimeout(t); t = setTimeout(flush, 500); };
+  ta.onblur = () => { clearTimeout(t); flush(); };
 }
 
 /* ---------- Vue Jour ---------- */
@@ -189,7 +254,8 @@ function renderToday() {
     <article class="card"><h3 class="section-title">Journal (facultatif)</h3>
       <div class="prompt-row"><p class="ask" id="prompt">${esc(PROMPTS[pi])}</p><button type="button" class="linkbtn" id="nextq">Autre question</button></div>
       <textarea id="note" aria-label="Note du jour" placeholder="Quelques mots suffisent, ou ce que tu veux dire à ton psy…">${esc(e.note || '')}</textarea>
-      <p class="saved" id="saved">Enregistré uniquement sur cet appareil</p></article>`;
+      <p class="saved" id="saved">Enregistré uniquement sur cet appareil</p></article>
+    ${privCard()}`;
 
   $('prev').onclick = () => { cur = addDays(cur, -1); renderToday(); };
   $('next').onclick = () => { cur = addDays(cur, 1); renderToday(); };
@@ -218,6 +284,7 @@ function renderToday() {
   };
   $('nextq').onclick = () => { pi = (pi + 1) % PROMPTS.length; $('prompt').textContent = PROMPTS[pi]; };
   if ($('breathe')) $('breathe').onclick = breathe;
+  bindPriv();
   let t;
   $('note').oninput = ev => { clearTimeout(t); t = setTimeout(() => { patch(cur, { note: ev.target.value }); flash(); }, 400); };
 }
@@ -350,14 +417,15 @@ function renderLog() {
     const m = myInd().filter(k => e[k] != null).slice(0, 3).map(k => `<span style="--c:var(${IND[k].c})">${esc(IND[k].labels[k === 's' ? e.s : e[k] - 1])}</span>`).join('');
     return `<button type="button" class="card log-item" data-d="${d}"><div class="log-top"><span class="log-date">${esc(fmtLong(d))}</span></div><div class="mini">${m}</div>
       ${(e.tags || []).length ? `<div class="log-tags">${e.tags.map(t => `<span class="tagmini">${esc(t)}</span>`).join('')}</div>` : ''}
-      ${(e.note || '').trim() ? `<p class="log-note">${esc(e.note)}</p>` : ''}</button>`;
+      ${(e.note || '').trim() ? `<p class="log-note">${esc(e.note)}</p>` : ''}${state.priv[d] ? `<div class="log-tags"><span class="tagmini">Note privée</span></div>` : ''}</button>`;
   }).join('') : `<article class="card"><p class="empty-note">${onlyNotes ? 'Aucune note pour l’instant.' : 'Le journal est vide pour l’instant.'}</p></article>`;
   const perm = 'Notification' in window ? Notification.permission : 'unsupported';
   html += `<article class="card"><h3 class="section-title">Rappels</h3>${remHtml(state.reminders, 'lg')}
     ${perm === 'default' ? '<div class="data-actions" style="margin-top:12px"><button class="btn" id="notif">Autoriser les notifications</button></div>' : ''}
     <p class="hint" style="margin-top:10px">${perm === 'granted' ? 'Notifications autorisées. ' : perm === 'denied' ? 'Notifications bloquées dans ce navigateur. ' : perm === 'unsupported' ? 'Notifications non disponibles ici. ' : ''}Elles arrivent quand l’app est ouverte ou installée et active en arrière-plan.</p></article>`;
-  html += `<article class="card"><h3 class="section-title">Mes données</h3><p class="hint" style="margin-bottom:12px">Elles ne quittent jamais ton navigateur. Exporte-les pour les montrer à ton psy ou en garder une copie.</p>
+  html += `<article class="card"><h3 class="section-title">Mes données</h3><p class="hint" style="margin-bottom:12px">Elles ne quittent jamais ton navigateur. Exporte-les pour en garder une copie. Les notes privées n’y sont jamais incluses.</p>
     <div class="pdfrow"><div class="range" role="group" aria-label="Période du PDF">${[30, 90].map(n => `<button type="button" aria-pressed="${n === pdfRange}" data-p="${n}">${n} jours</button>`).join('')}</div><button class="btn main" id="pdf" style="flex:1;min-width:180px">Exporter en PDF pour mon psy</button></div>
+    <p class="hint" style="margin:8px 0 0">Les notes privées ne figurent jamais dans le PDF.</p>
     <div class="data-actions" style="margin-top:12px"><button class="btn" id="mq">Mes questions</button><button class="btn" id="exp">Exporter</button><button class="btn" id="imp">Importer</button><button class="btn danger" id="wipe">Tout effacer</button></div>
     <input type="file" id="file" accept="application/json" hidden></article>`;
   $('view-log').innerHTML = html;
@@ -369,7 +437,7 @@ function renderLog() {
   $('pdf').onclick = () => printReport(pdfRange);
   $('mq').onclick = () => startOnboarding(true);
   $('exp').onclick = () => {
-    const blob = new Blob([JSON.stringify({ app: 'suivi-psy', version: 1, ...state }, null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify((({ priv, lock, ...pub }) => ({ app: 'suivi-psy', version: 1, ...pub }))(state), null, 2)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `suivi-psy-${todayIso()}.json`; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
@@ -384,10 +452,11 @@ function renderLog() {
   };
   $('wipe').onclick = () => {
     const backup = JSON.stringify(state);
-    state = blank();
+    state = blank(); lockNow(false);
     try { localStorage.removeItem(KEY); } catch (e) {}
+    const kt = setTimeout(() => idbOp('readwrite', s => s.delete('main')).catch(() => {}), 8500);
     route();
-    toast('Toutes les données sont effacées', 'Annuler', () => { state = JSON.parse(backup); save(); route(); });
+    toast('Toutes les données sont effacées', 'Annuler', () => { clearTimeout(kt); state = JSON.parse(backup); save(); route(); });
   };
 }
 
@@ -486,6 +555,6 @@ function route() {
   window.scrollTo(0, 0);
 }
 addEventListener('hashchange', route);
-setInterval(tick, 30000); document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); }); setTimeout(tick, 1500);
+setInterval(tick, 30000); document.addEventListener('visibilitychange', () => { if (document.hidden) lockNow(false); else { tick(); if (!ob && !$('view-today').hidden) renderToday(); } }); setTimeout(tick, 1500);
 route();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});

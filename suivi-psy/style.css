@@ -275,3 +275,12 @@ textarea { background: #fff; border-color: transparent; }
   .report .chart text { font-size: 15px; fill: #444; }
   .report .chart .grid { stroke: #ddd; }
 }
+
+/* Notes privées */
+#privcard.card { background: linear-gradient(135deg, #3a2c78, #5b3fb5); color: #fff; border-color: transparent; display: flex; flex-direction: column; gap: 12px; }
+.priv-head { display: flex; gap: 12px; align-items: flex-start; }
+.priv-head svg { flex: none; margin-top: 3px; }
+.priv-head h3 { margin: 0; font: 800 1.05rem var(--display); }
+.priv-head p, .priv-msg { margin: 2px 0 0; font-size: .84rem; color: rgba(255,255,255,.82); }
+.priv .btn { align-self: flex-start; background: #fff; color: #231f2e; }
+.priv textarea { background: rgba(255,255,255,.96); color: #231f2e; min-height: 110px; }

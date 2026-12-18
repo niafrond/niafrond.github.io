@@ -31,3 +31,9 @@ Carnet de bord quotidien pour un suivi psychologique : anxiété, sommeil, capac
 - 2026-12-18 (rappels par notifications seules, export PDF) :
   - Export agenda `.ics` retiré : les rappels passent uniquement par les notifications (plus la carte de rappel dans l'app).
   - Export PDF pour le psy (Journal > « Exporter en PDF pour mon psy », 30 ou 90 jours) : rapport A4 généré côté navigateur puis imprimé (« Enregistrer au format PDF ») avec synthèse (moyenne, min–max, nombre de réponses, évolution vs période précédente), repères les plus notés, courbes avec moyenne glissante 7 jours, journal jour par jour (réponses, repères, notes) et mention « observations personnelles, pas un diagnostic ». Feuille de style `@media print` dédiée, aucune donnée ne quitte l'appareil.
+
+- 2026-12-18 (notes privées) :
+  - Carte « Note privée » sur l'écran Jour, par jour, distincte de la note du journal. Jamais incluse dans le PDF ni dans l'export JSON (qui omet `priv` et `lock`) ; l'import l'ignore.
+  - Stockage chiffré : AES-GCM 256, clé non extractable conservée dans IndexedDB (`suivi-psy-keys`), texte chiffré dans `state.priv[date] = {iv, ct}`. Aucun texte en clair dans `localStorage`.
+  - Lecture soumise au déverrouillage du téléphone via WebAuthn (authentificateur de la plateforme, `userVerification: required` : empreinte, visage ou code). Activation au premier usage (création d'un identifiant, `state.lock.id`), puis déverrouillage à la demande. Reverrouillage automatique quand l'app passe en arrière-plan ou après 3 min sans saisie ; le texte clair n'existe qu'en mémoire pendant le déverrouillage.
+  - Pas de repli par code intégré : sans https ni verrouillage du téléphone disponible, la carte indique que la fonction est indisponible. Le Journal affiche seulement l'étiquette « Note privée » sur les jours concernés. « Tout effacer » supprime aussi la clé (après le délai d'annulation de 8 s).
