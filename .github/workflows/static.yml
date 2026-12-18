@@ -54,6 +54,10 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: '_site'
+      # L'artefact vient d'être créé : sans cette courte attente, deploy-pages peut ne pas le voir encore (« No artifacts named github-pages »),
+      # et un re-run produit alors deux artefacts du même nom (« Multiple artifacts »).
+      - name: Wait for artifact availability
+        run: sleep 20
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
