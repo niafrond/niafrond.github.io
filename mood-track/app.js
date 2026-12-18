@@ -406,7 +406,7 @@ function chartSvg(k, pts) {
   const path = seg.length > 1 ? `<path class="avg" d="M${seg.map(s => s.map(v => v.toFixed(1)).join(' ')).join(' L')}"/>` : '';
   const lj = sm.map((m, j) => m != null ? j : -1).filter(j => j >= 0).pop();
   const end = lj != null ? `<circle class="end" cx="${slotX(lj, n)}" cy="${y(sm[lj])}" r="5.5"/>` : '';
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Courbe ${IND[k].title}">${g}${rawPath}${dots}${path}${end}<line class="cross" y1="${T}" y2="${H - B}" x1="-10" x2="-10"/></svg><div class="tip" hidden></div>`;
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Courbe ${IND[k].title}">${g}${path}${rawPath}${dots}${end}<line class="cross" y1="${T}" y2="${H - B}" x1="-10" x2="-10"/></svg><div class="tip" hidden></div>`;
 }
 
 
@@ -468,7 +468,7 @@ function renderTrends() {
   if (!total) {
     html += `<article class="card"><p class="empty-note">Aucune donnée pour l’instant. Réponds aux questions de l’onglet Jour, les courbes apparaîtront ici.</p></article>`;
   } else {
-    html += `<p class="hint">Points pleins : le matin. Cercles : le soir. Ligne fine : tes réponses point à point. Trait épais : médiane glissante sur 7 jours, qui gomme les hauts et les bas d’une seule journée.</p>`;
+    html += `<p class="hint">Points pleins : le matin. Cercles : le soir. Trait épais : tes réponses point à point. Ligne fine : médiane glissante sur 7 jours, qui gomme les hauts et les bas d’une seule journée.</p>`;
     html += insight() + monthCal() + garden();
     myInd().forEach(k => {
       const pts = series(k, range);
@@ -606,7 +606,7 @@ function reportHtml(n) {
     <table><thead><tr><th>Indicateur</th><th>Médiane</th><th>Min – Max</th><th>Réponses</th><th>Évolution*</th></tr></thead><tbody>
     ${rows.map(r => `<tr><td>${esc(IND[r.k].title)}</td><td>${f(r.k, r.cu)}</td><td>${r.mn == null ? '–' : fmtAvg(r.k, r.mn).replace('/5', '') + ' – ' + fmtAvg(r.k, r.mx)}</td><td>${r.nb}</td><td>${r.d == null ? '–' : Math.abs(r.d) < 0.05 ? 'stable' : (r.d > 0 ? '+' : '−') + num(Math.abs(r.d))}</td></tr>`).join('')}
     </tbody></table>
-    <p class="r-note">Échelles de 1 à 5 (sommeil en heures). *Écart avec les ${n} jours précédents. Courbes : points pleins = matin, cercles = soir, ligne fine = réponses point à point, trait épais = médiane glissante sur 7 jours (matin et soir comptés comme deux données).</p>
+    <p class="r-note">Échelles de 1 à 5 (sommeil en heures). *Écart avec les ${n} jours précédents. Courbes : points pleins = matin, cercles = soir, trait épais = réponses point à point, ligne fine = médiane glissante sur 7 jours (matin et soir comptés comme deux données).</p>
     ${tags ? `<p><b>Repères les plus notés :</b> ${tags}.</p>` : ''}
     <h2>Courbes</h2><div class="r-charts">${rows.map(r => r.nb ? `<figure class="chart" style="--c:var(${IND[r.k].c})"><figcaption>${esc(IND[r.k].title)}</figcaption>${chartSvg(r.k, r.pts).replace(/<div class="tip".*$/, '')}</figure>` : '').join('')}</div>
     <h2>Journal jour par jour</h2>

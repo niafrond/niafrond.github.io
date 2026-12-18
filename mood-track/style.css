@@ -185,7 +185,7 @@ body { background: radial-gradient(900px 400px at 100% -10%, color-mix(in srgb, 
 .toast { background: var(--slp); color: #fff; }
 .pill[aria-pressed="true"] { color: #fff; }
 .chart .dot { opacity: .55; }
-.chart .avg { stroke-width: 3.5; }
+.chart .avg { stroke-width: 1.5; opacity: .6; }
 .breath { background: color-mix(in srgb, var(--w3) 70%, #fff); }
 .breath .orb { background: radial-gradient(circle at 35% 30%, #fff, var(--sky) 60%, var(--slp)); }
 .cal button { background: #fff; }
@@ -327,4 +327,5 @@ body.locked > *:not(#lockscreen) { display: none !important; }
 .chart .daysep { stroke: var(--line); stroke-width: 1; stroke-dasharray: 2 4; }
 .chart text.mom { font-size: 12px; opacity: .8; }
 
-.chart .raw { fill: none; stroke: var(--c); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; opacity: .55; }
+.chart .raw { fill: none; stroke: var(--c); stroke-width: 3.5; stroke-linejoin: round; stroke-linecap: round; }
+.chart .dot:not(.ev) { opacity: 1; stroke: var(--surface, #fff); stroke-width: 1.5; }
