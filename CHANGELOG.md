@@ -1,3 +1,9 @@
+## [4.5.0](https://github.com/niafrond/niafrond.github.io/compare/v4.4.0...v4.5.0) (2026-12-18)
+
+### Features
+
+* **mood-track:** ajouter la courbe point à point en plus de la médiane ([#827](https://github.com/niafrond/niafrond.github.io/issues/827)) ([fc4f919](https://github.com/niafrond/niafrond.github.io/commit/fc4f9195c32fee0f845a7435d1a80ceafbf1e03d))
+
 ## [4.4.0](https://github.com/niafrond/niafrond.github.io/compare/v4.3.1...v4.4.0) (2026-12-18)
 
 ### Features
