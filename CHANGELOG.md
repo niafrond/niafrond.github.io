@@ -1,3 +1,9 @@
+## [3.53.0](https://github.com/niafrond/niafrond.github.io/compare/v3.52.0...v3.53.0) (2026-12-18)
+
+### Features
+
+* **suivi-psy:** ajouter l'application de suivi psy ([#819](https://github.com/niafrond/niafrond.github.io/issues/819)) ([8b4c9c2](https://github.com/niafrond/niafrond.github.io/commit/8b4c9c2e1080fe99bd8e82912c70a87d77f2cef4))
+
 ## [3.52.0](https://github.com/niafrond/niafrond.github.io/compare/v3.51.0...v3.52.0) (2026-12-18)
 
 ### Features
