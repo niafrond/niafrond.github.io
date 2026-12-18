@@ -1021,3 +1021,8 @@ Spécifications et journal de session de `houyi/` (entrées de la plus récente 
 ### Coup combiné : animation unique
 
 - Les deux coups sont résolus ensemble puis montrés dans **une seule scène** (`showComboAnimation`, `gameStatsTab.js`) : les deux personnages côte à côte avancent et frappent l'ennemi, les deux armes filent vers lui, titre « COUP COMBINÉ » et total des dégâts (critique signalé). Avant, la 2ᵉ animation écrasait la 1ʳᵉ et le coup semblait sans effet.
+
+### Sort qui agit sur la grille : le menu s'efface tout seul
+
+- Dès qu'un sort demande de viser une tuile (ou agit sur la grille), le menu d'actions se referme automatiquement et la grille revient avec les tuiles ciblables en surbrillance : plus besoin de toucher « Fermer ».
+- Si le sort attend une tuile et qu'on re-touche un personnage, la visée est abandonnée (rien n'est payé) et le menu se rouvre. Voir `board.js` (`captureBoardTarget`, `setBoardTargetingMode`) et `actionMenu.js` (`onActionMenuOpen`).

@@ -2,6 +2,9 @@
 // des classes ouvre SES actions à la place de la grille ; dès qu'une action est choisie (ou qu'on touche « Fermer »), le menu se referme et la grille revient.
 // Module sans dépendance : le balisage est piloté par des classes du <body> (style-hud.css : « action-menu-gated », « action-menu-open »).
 let open = false;
+const openListeners = [];
+/** `fn` est appelée à chaque ouverture du menu (ex. board.js : abandonne une visée de tuile pas encore payée). */
+export const onActionMenuOpen = fn => { openListeners.push(fn); };
 
 const body = () => (typeof document !== 'undefined' ? document.body : null);
 function relayout(){
@@ -24,7 +27,7 @@ export function syncActionMenu(gated){
     apply();
 }
 
-export function openActionMenu(){ if(!open){ open = true; apply(); } }
+export function openActionMenu(){ if(!open){ open = true; apply(); openListeners.forEach(fn => fn()); } }
 export function closeActionMenu(){ if(open){ open = false; apply(); } }
 export function toggleActionMenu(){ open ? closeActionMenu() : openActionMenu(); }
 
