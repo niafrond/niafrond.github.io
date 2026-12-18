@@ -1,3 +1,9 @@
+## [3.52.0](https://github.com/niafrond/niafrond.github.io/compare/v3.51.0...v3.52.0) (2026-12-18)
+
+### Features
+
+* **houyi:** refermer le menu d'actions quand un sort agit sur la grille ([#818](https://github.com/niafrond/niafrond.github.io/issues/818)) ([d423d12](https://github.com/niafrond/niafrond.github.io/commit/d423d12140ccb4494ed1cfe12adcedb95bb3c2bf))
+
 ## [3.51.0](https://github.com/niafrond/niafrond.github.io/compare/v3.50.2...v3.51.0) (2026-12-17)
 
 ### Features
