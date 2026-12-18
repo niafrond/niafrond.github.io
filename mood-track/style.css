@@ -310,3 +310,10 @@ body.locked > *:not(#lockscreen) { display: none !important; }
 .gear svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .brand { white-space: nowrap; }
 @media (max-width: 440px) { .privacy { display: none; } }
+
+/* Point du soir */
+#evcard.card { background: linear-gradient(135deg, color-mix(in srgb, var(--w3) 70%, #fff), color-mix(in srgb, var(--w4) 60%, #fff)); border-color: transparent; }
+.ev-q { background: color-mix(in srgb, var(--t) 45%, #fff); border-radius: 18px; padding: 14px; margin-bottom: 10px; }
+.ev-q .ask { font-size: .98rem; }
+.ev-prev { margin: 4px 0 0; font-size: .78rem; color: color-mix(in srgb, var(--ink) 65%, transparent); }
+.ev-input { width: 100%; border: 0; border-radius: 14px; padding: 12px 14px; background: #fff; min-height: 46px; }
