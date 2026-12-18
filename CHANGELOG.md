@@ -1,3 +1,9 @@
+## [4.3.1](https://github.com/niafrond/niafrond.github.io/compare/v4.3.0...v4.3.1) (2026-12-18)
+
+### Bug Fixes
+
+* **mood-track:** empêcher la sélection de texte sur les graphes ([#825](https://github.com/niafrond/niafrond.github.io/issues/825)) ([c4a8337](https://github.com/niafrond/niafrond.github.io/commit/c4a8337257db1b4cec5dcbba3e892ce185d2f24d))
+
 ## [4.3.0](https://github.com/niafrond/niafrond.github.io/compare/v4.2.0...v4.3.0) (2026-12-18)
 
 ### Features
