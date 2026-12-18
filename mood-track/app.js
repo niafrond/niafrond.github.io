@@ -158,13 +158,15 @@ async function unlockNow() { await verifyUser(); unlocked = true; appOpen = true
 function bumpIdle() {
   clearTimeout(appIdle); clearTimeout(privIdle);
   if (state.lock && appOpen) appIdle = setTimeout(lockApp, 3 * 60 * 1000);
-  if (unlocked) privIdle = setTimeout(() => lockPriv(true), 90 * 1000);
+  if (unlocked || logPriv) privIdle = setTimeout(() => lockPriv(true), 90 * 1000);
 }
 function lockPriv(render) {
+  hideLogPriv(); if (appOpen && $('view-log') && !$('view-log').hidden && render) renderLog();
   unlocked = false; privCache = {}; clearTimeout(privIdle);
   if (render) privSaving.then(() => { if (!ob && appOpen && $('view-today') && !$('view-today').hidden) renderToday(); });
 }
 function lockApp() {
+  hideLogPriv();
   lockPriv(false); clearTimeout(appIdle);
   if (!state.lock) return;
   appOpen = false;
@@ -439,15 +441,29 @@ function renderTrends() {
 
 /* ---------- Journal et données ---------- */
 let onlyNotes = false, pdfRange = 30;
+/* Notes privées affichées dans le Journal : seulement après déverrouillage, et masquées dès qu'on change de menu */
+let logPriv = null;
+function hideLogPriv() { logPriv = null; }
+async function showLogPriv() {
+  try {
+    await verifyUser();
+    const out = {};
+    for (const d of Object.keys(state.priv)) { try { out[d] = await decText(state.priv[d]); } catch (e) { out[d] = ''; } }
+    logPriv = out; bumpIdle(); renderLog();
+  } catch (e) { toast(e && e.name === 'NotAllowedError' ? 'Déverrouillage annulé' : 'Verrouillage du téléphone indisponible'); }
+}
 function renderLog() {
-  const days = Object.keys(state.entries).sort().reverse().filter(d => !onlyNotes || (state.entries[d].note || '').trim());
-  let html = `<div class="range" role="group"><button type="button" aria-pressed="${!onlyNotes}" data-f="all">Tout</button><button type="button" aria-pressed="${onlyNotes}" data-f="notes">Avec note</button></div>`;
+  const privDays = Object.keys(state.priv), withPriv = privDays.length > 0 && !!state.lock;
+  const all = [...new Set([...Object.keys(state.entries), ...privDays])].sort().reverse();
+  const days = all.filter(d => !onlyNotes || ((state.entries[d] || {}).note || '').trim() || (logPriv && logPriv[d]));
+  let html = `<div class="pdfrow"><div class="range" role="group"><button type="button" aria-pressed="${!onlyNotes}" data-f="all">Tout</button><button type="button" aria-pressed="${onlyNotes}" data-f="notes">Avec note</button></div>
+    ${withPriv ? `<button class="btn" id="privtoggle">${logPriv ? 'Masquer les notes privées' : 'Afficher les notes privées'}</button>` : ''}</div>`;
   html += days.length ? days.map(d => {
-    const e = state.entries[d];
+    const e = state.entries[d] || {};
     const m = myInd().filter(k => e[k] != null).slice(0, 3).map(k => `<span style="--c:var(${IND[k].c})">${esc(IND[k].labels[k === 's' ? e.s : e[k] - 1])}</span>`).join('');
     return `<button type="button" class="card log-item" data-d="${d}"><div class="log-top"><span class="log-date">${esc(fmtLong(d))}</span></div><div class="mini">${m}</div>
       ${(e.tags || []).length ? `<div class="log-tags">${e.tags.map(t => `<span class="tagmini">${esc(t)}</span>`).join('')}</div>` : ''}
-      ${(e.note || '').trim() ? `<p class="log-note">${esc(e.note)}</p>` : ''}${state.priv[d] ? `<div class="log-tags"><span class="tagmini">Note privée</span></div>` : ''}</button>`;
+      ${(e.note || '').trim() ? `<p class="log-note">${esc(e.note)}</p>` : ''}${state.priv[d] ? (logPriv ? `<div class="log-priv">${LOCK_SVG}<p>${esc(logPriv[d] || 'Note illisible sur cet appareil.')}</p></div>` : `<div class="log-tags"><span class="tagmini">Note privée</span></div>`) : ''}</button>`;
   }).join('') : `<article class="card"><p class="empty-note">${onlyNotes ? 'Aucune note pour l’instant.' : 'Le journal est vide pour l’instant.'}</p></article>`;
   const perm = 'Notification' in window ? Notification.permission : 'unsupported';
   html += `<article class="card"><h3 class="section-title">Rappels</h3>${remHtml(state.reminders, 'lg')}
@@ -464,6 +480,7 @@ function renderLog() {
     <div class="data-actions" style="margin-top:12px"><button class="btn" id="mq">Mes questions</button><button class="btn" id="exp">Exporter</button><button class="btn" id="imp">Importer</button><button class="btn danger" id="wipe">Tout effacer</button></div>
     <input type="file" id="file" accept="application/json" hidden></article>`;
   $('view-log').innerHTML = html;
+  if ($('privtoggle')) $('privtoggle').onclick = () => { if (logPriv) { hideLogPriv(); renderLog(); } else showLogPriv(); };
   document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { onlyNotes = b.dataset.f === 'notes'; renderLog(); });
   document.querySelectorAll('.log-item').forEach(b => b.onclick = () => { cur = b.dataset.d; location.hash = '#today'; });
   ['noon-on', 'noon-t', 'eve-on', 'eve-t'].forEach(i => $('lg-' + i).onchange = () => { Object.assign(state.reminders, readRem('lg')); save(); if (state.reminders.noon.on || state.reminders.eve.on) askNotif().then(() => renderLog()); });
@@ -618,6 +635,7 @@ function renderOnboarding() {
 
 /* ---------- Routage ---------- */
 function route() {
+  hideLogPriv();
   if (state.lock && !appOpen) { lockApp(); return; }
   if (!state.profile && !ob) ob = { step: 1, themes: new Set(), ind: new Set(), editing: false, showAll: false, sugg: false, rem: { noon: { on: true, t: '12:30' }, eve: { on: true, t: '20:00' } } };
   const onboarding = !!ob;
