@@ -54,3 +54,8 @@ Carnet de bord quotidien pour un suivi psychologique : anxiété, sommeil, capac
 
 - 2026-12-18 (réglages) :
   - Bouton « Réglages » (engrenage) en haut à droite de chaque écran, route `#reglages`. L'écran regroupe les rappels (midi, soir, autorisation des notifications) et le verrouillage (activer/désactiver), déplacés hors du Journal. Le Journal ne garde que la liste des jours et « Mes données ». Bouton retour vers l'onglet précédent. Le texte « Tout reste sur cet appareil » est masqué sous 440 px pour garder le nom sur une ligne.
+
+- 2026-12-18 (point du soir) :
+  - Carte facultative « Point du soir » sur l'écran Jour (repliée par défaut, bouton « Ajouter un point du soir », ouverte d'office si le soir est déjà renseigné). Elle reprend les questions suivies sauf le sommeil, affiche « Ce matin : … » sous chaque question et propose un champ « Qu'est-ce qui a changé ? » (200 caractères). Les réponses du matin ne sont jamais écrasées.
+  - Modèle : `entry.ev = { <indicateur>: 1-5, n: "texte" }` à côté des réponses du matin (`entry.<indicateur>`). Valeur d'un jour pour les courbes, le calendrier et les tendances = moyenne matin/soir quand les deux existent ; la météo de l'accueil suit la dernière réponse du jour. Infobulle des courbes : « Matin / Soir ».
+  - Journal : « Calme → Tendu » quand les deux moments diffèrent et ligne « Ce qui a changé le soir ». PDF psy : « (matin), puis … (soir) » et l'événement noté le soir. La carte de soutien (idées sombres) s'applique aussi aux réponses du soir.

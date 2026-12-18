@@ -69,15 +69,34 @@ const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const num = v => v.toFixed(1).replace('.', ',');
 
 /* Valeur numérique d'une mesure pour une entrée */
+/* Une journée = réponses du matin/journée (e[k]) et, en option, du soir (e.ev[k] ; e.ev.n = ce qui a changé). */
+const evOf = (e, k) => (e && e.ev && e.ev[k] != null) ? e.ev[k] : null;
+const ans = (e, k) => !!e && (e[k] != null || evOf(e, k) != null);
+const lastVal = (e, k) => evOf(e, k) ?? ((e && e[k]) ?? null);
+function raw(e, k) {
+  if (!e) return null;
+  const a = e[k] == null ? null : e[k], b = evOf(e, k);
+  return a != null && b != null ? (a + b) / 2 : a != null ? a : b;
+}
 function val(e, k) {
   if (!e) return null;
   if (k === 's') return e.s == null ? null : IND.s.hours[e.s];
-  return e[k] == null ? null : e[k];
+  return raw(e, k);
 }
+const lblEntry = (e, k) => {
+  if (k === 's') return e.s == null ? '' : IND.s.labels[e.s];
+  const m = e[k] != null ? IND[k].labels[e[k] - 1] : null, v = evOf(e, k) != null ? IND[k].labels[evOf(e, k) - 1] : null;
+  return m && v ? (m === v ? m : `${m} → ${v}`) : v ? `Soir : ${v}` : m || '';
+};
 function getEntry(day) { return state.entries[day]; }
 function patch(day, change) {
+  if (change.ev) {
+    const ev = Object.assign({}, (state.entries[day] || {}).ev, change.ev);
+    Object.keys(ev).forEach(k => (ev[k] == null || ev[k] === '') && delete ev[k]);
+    change = Object.assign({}, change, { ev: Object.keys(ev).length ? ev : undefined });
+  }
   const e = Object.assign({}, state.entries[day] || {}, change, { ts: Date.now() });
-  const empty = !CAT_ORDER.some(k => e[k] != null) && e.q == null && !(e.tags && e.tags.length) && !(e.note && e.note.trim());
+  const empty = !CAT_ORDER.some(k => e[k] != null) && e.q == null && !(e.ev && Object.keys(e.ev).length) && !(e.tags && e.tags.length) && !(e.note && e.note.trim());
   if (empty) delete state.entries[day]; else state.entries[day] = e;
   save();
 }
@@ -86,7 +105,7 @@ function patch(day, change) {
 /* ---------- Rappels (midi, puis soir si rien n'a été saisi) ---------- */
 const hm = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
 const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
-function doneToday() { const e = getEntry(todayIso()); return !!e && CAT_ORDER.some(k => e[k] != null); }
+function doneToday() { const e = getEntry(todayIso()); return !!e && CAT_ORDER.some(k => ans(e, k)); }
 function dueReminder() {
   const r = state.reminders; if (!state.profile || doneToday()) return null;
   const n = nowMin();
@@ -219,6 +238,7 @@ function opts(k, sel, key) {
 const CARE = `<article class="card care" role="note"><h3>Merci de l’avoir noté</h3><p>Si tu as envie de disparaître ou de te faire du mal, tu n’es pas seul·e. Appelle le <a href="tel:3114">3114</a> (gratuit, 24 h/24, 7 j/7). En cas de danger immédiat : <a href="tel:15">15</a> ou <a href="tel:112">112</a>. Parles-en aussi à ton psy dès que possible.</p></article>`;
 const cs = k => `--c:var(${IND[k].c});--t:var(${IND[k].t})`;
 const PROMPTS = ['Qu’est-ce qui t’a fait sourire aujourd’hui ?', 'Qu’est-ce qui t’a pesé aujourd’hui ?', 'De quoi aurais-tu besoin en ce moment ?', 'Une petite victoire à noter ?', 'Qu’est-ce qui t’a aidé à tenir ?'];
+let evOpen = null;
 let pi = Math.floor(Date.now() / 864e5) % PROMPTS.length;
 
 function weather(a) {
@@ -259,13 +279,23 @@ function breathe() {
   $('bstop').onclick = stop; $('bstop').focus();
 }
 
+function eveningCard(e, inds) {
+  const ks = inds.filter(k => k !== 's');
+  const any = ks.some(k => evOf(e, k) != null) || !!(e.ev && e.ev.n), open = any || evOpen === cur;
+  if (!ks.length) return '';
+  if (!open) return `<article class="card" id="evcard"><h3 class="section-title">Point du soir (facultatif)</h3><p class="hint" style="margin-bottom:10px">Ton humeur a changé depuis ce matin ? Ajoute ton ressenti de fin de journée, sans effacer celui du matin.</p><button class="btn" id="evopen">Ajouter un point du soir</button></article>`;
+  return `<article class="card" id="evcard"><h3 class="section-title">Point du soir (facultatif)</h3><p class="hint" style="margin-bottom:12px">Réponds seulement à ce qui a changé depuis ce matin.</p>
+    ${ks.map(k => `<div class="ev-q" style="${cs(k)}"><p class="ask">${IND[k].ask}</p>${e[k] != null ? `<p class="ev-prev">Ce matin : ${esc(IND[k].labels[e[k] - 1])}</p>` : ''}${opts(k, evOf(e, k) == null ? -1 : evOf(e, k) - 1, 'ev.' + k)}</div>${k === 'x' && evOf(e, 'x') >= 3 ? CARE : ''}`).join('')}
+    <input type="text" id="evnote" class="ev-input" maxlength="200" aria-label="Ce qui a changé" placeholder="Qu’est-ce qui a changé ? (un événement, une nouvelle…)" value="${esc((e.ev && e.ev.n) || '')}"></article>`;
+}
 function renderToday() {
   const e = getEntry(cur) || {};
   const isToday = cur === todayIso();
   const allTags = [...DEFAULT_TAGS, ...state.tags];
   const inds = myInd();
   const done = inds.filter(k => e[k] != null).length;
-  const wl = e.a != null ? e.a : e.m != null ? [0, 5, 4, 2, 1, 1][e.m] : null;
+  const la = lastVal(e, 'a'), lm = lastVal(e, 'm');
+  const wl = la != null ? la : lm != null ? [0, 5, 4, 2, 1, 1][lm] : null;
   const gap = daysSinceLast();
   const due = isToday ? dueReminder() : null;
   const banner = due ? `<article class="card remind" id="remind"><h3>${REM_TXT[due][0]}</h3><p>${REM_TXT[due][1]}</p></article>` : '';
@@ -281,6 +311,7 @@ function renderToday() {
     </div>
     ${inds.map(k => k === 's' ? `<article class="card metric" data-k="s" style="${cs('s')}"><p class="ask">${IND.s.ask}</p>${opts('s', e.s == null ? -1 : e.s, 's')}
       <p class="ask sub">${IND.q.ask}</p>${opts('q', e.q == null ? -1 : e.q, 'q')}</article>` : `<article class="card metric" data-k="${k}" style="${cs(k)}"><p class="ask">${IND[k].ask}</p>${opts(k, e[k] == null ? -1 : e[k] - 1, k)}</article>${k === 'x' && e.x >= 3 ? CARE : ''}`).join('')}
+    ${eveningCard(e, inds)}
     <article class="card"><h3 class="section-title">Repères du jour (facultatif)</h3>
       <div class="chips" id="chips">${allTags.map(t => `<button type="button" class="chip" aria-pressed="${(e.tags || []).includes(t)}" data-tag="${esc(t)}">${esc(t)}</button>`).join('')}<button type="button" class="chip add" id="addtag">+ Ajouter</button></div></article>
     <article class="card"><h3 class="section-title">Journal (facultatif)</h3>
@@ -294,6 +325,7 @@ function renderToday() {
 
   document.querySelectorAll('.opt').forEach(b => b.onclick = () => {
     const key = b.dataset.key, i = +b.dataset.i, c = getEntry(cur) || {};
+    if (key.startsWith('ev.')) { const kk = key.slice(3); patch(cur, { ev: { [kk]: evOf(c, kk) === i + 1 ? null : i + 1 } }); renderToday(); flash(); return; }
     const stored = (key === 's' || key === 'q') ? i : i + 1;
     patch(cur, { [key]: c[key] === stored ? null : stored });
     renderToday(); flash();
@@ -314,6 +346,8 @@ function renderToday() {
     inp.onkeydown = ev => { if (ev.key === 'Enter') ok(); if (ev.key === 'Escape') renderToday(); };
     inp.onblur = ok;
   };
+  if ($('evopen')) $('evopen').onclick = () => { evOpen = cur; renderToday(); };
+  if ($('evnote')) { let et; $('evnote').oninput = ev => { clearTimeout(et); et = setTimeout(() => { patch(cur, { ev: { n: ev.target.value.trim() || null } }); flash(); }, 500); }; }
   $('nextq').onclick = () => { pi = (pi + 1) % PROMPTS.length; $('prompt').textContent = PROMPTS[pi]; };
   if ($('breathe')) $('breathe').onclick = breathe;
   bindPriv();
@@ -359,7 +393,7 @@ function monthCal() {
   let cells = ['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(d => `<div class="dow">${d}</div>`).join('') + '<button class="pad" disabled aria-hidden="true"></button>'.repeat(lead);
   for (let d = 1; d <= nd; d++) {
     const k = `${y}-${pad(m + 1)}-${pad(d)}`, e = getEntry(k), future = k > todayIso();
-    const lv = e && e[mk] != null ? e[mk] - (mk === 's' ? 0 : 1) : null;
+    const rv = e ? (mk === 's' ? e.s : raw(e, mk)) : null, lv = rv != null ? Math.round(rv) - (mk === 's' ? 0 : 1) : null;
     const col = lv != null && lv >= 0 ? ` style="background:var(${pal[lv]});color:#231f2e;font-weight:700"` : '';
     cells += `<button type="button" data-d="${k}"${col} class="${e ? 'has' : ''}${k === todayIso() ? ' today' : ''}" ${future ? 'disabled' : ''} aria-label="${esc(fmtLong(k))}${lv != null && lv >= 0 ? ', ' + IND[mk].labels[lv] : ''}">${d}</button>`;
   }
@@ -380,7 +414,7 @@ function garden() {
   const t = todayIso(); let cells = '', n3 = 0;
   for (let i = 27; i >= 0; i--) {
     const d = addDays(t, -i), e = getEntry(d) || {};
-    const tot = myInd().length, an = myInd().filter(k => e[k] != null).length;
+    const tot = myInd().length, an = myInd().filter(k => ans(e, k)).length;
     const n = !an ? 0 : an === tot ? 3 : an / tot >= .5 ? 2 : 1; if (n === 3) n3++;
     cells += `<div title="${esc(fmtShort(d))}">${plant(n)}</div>`;
   }
@@ -391,7 +425,7 @@ function insight() {
   const rows = Object.values(state.entries).filter(e => e.s != null);
   const good = rows.filter(e => e.s >= 3), poor = rows.filter(e => e.s <= 1);
   if (good.length < 3 || poor.length < 3) return '';
-  const m = (r, k) => mean(r.filter(e => e[k] != null).map(e => e[k]));
+  const m = (r, k) => mean(r.map(e => val(e, k)).filter(v => v != null));
   const out = myInd().filter(k => k !== 's' && k !== 'x').map(k => ({ k, g: m(good, k), p: m(poor, k) })).filter(o => o.g != null && o.p != null && Math.abs(o.g - o.p) >= 0.6)
     .sort((x, y) => Math.abs(y.g - y.p) - Math.abs(x.g - x.p)).slice(0, 2);
   if (!out.length) return '';
@@ -429,7 +463,7 @@ function renderTrends() {
       const p = pts[i], X = 34 + (pts.length === 1 ? 0 : i * (600 - 44) / (pts.length - 1));
       cross.setAttribute('x1', X); cross.setAttribute('x2', X); cross.style.opacity = 1;
       const e = getEntry(p.d);
-      let t = `<b>${esc(fmtShort(p.d))}</b><br>${p.v == null ? 'Pas de réponse' : esc(k === 's' ? IND.s.labels[e.s] + (e.q != null ? ' · ' + IND.q.labels[e.q].toLowerCase() : '') : IND[k].labels[p.v - 1])}`;
+      let t = `<b>${esc(fmtShort(p.d))}</b><br>${p.v == null ? 'Pas de réponse' : (k === 's' ? esc(IND.s.labels[e.s] + (e.q != null ? ' · ' + IND.q.labels[e.q].toLowerCase() : '')) : (e[k] != null && evOf(e, k) != null ? `Matin : ${esc(IND[k].labels[e[k] - 1])}<br>Soir : ${esc(IND[k].labels[evOf(e, k) - 1])}` : esc(lblEntry(e, k))))}`;
       if (p.m != null) t += `<br>Moyenne 7 j : ${fmtAvg(k, p.m)}`;
       tip.innerHTML = t; tip.hidden = false;
       tip.style.left = Math.max(60, Math.min(r.width - 60, X / 600 * r.width)) + 'px'; tip.style.top = '4px';
@@ -480,10 +514,10 @@ function renderLog() {
     ${withPriv ? `<button class="btn" id="privtoggle">${logPriv ? 'Masquer les notes privées' : 'Afficher les notes privées'}</button>` : ''}</div>`;
   html += days.length ? days.map(d => {
     const e = state.entries[d] || {};
-    const m = myInd().filter(k => e[k] != null).slice(0, 3).map(k => `<span style="--c:var(${IND[k].c})">${esc(IND[k].labels[k === 's' ? e.s : e[k] - 1])}</span>`).join('');
+    const m = myInd().filter(k => ans(e, k)).slice(0, 3).map(k => `<span style="--c:var(${IND[k].c})">${esc(lblEntry(e, k))}</span>`).join('');
     return `<button type="button" class="card log-item" data-d="${d}"><div class="log-top"><span class="log-date">${esc(fmtLong(d))}</span></div><div class="mini">${m}</div>
       ${(e.tags || []).length ? `<div class="log-tags">${e.tags.map(t => `<span class="tagmini">${esc(t)}</span>`).join('')}</div>` : ''}
-      ${(e.note || '').trim() ? `<p class="log-note">${esc(e.note)}</p>` : ''}${state.priv[d] ? (logPriv ? `<div class="log-priv">${LOCK_SVG}<p>${esc(logPriv[d] || 'Note illisible sur cet appareil.')}</p></div>` : `<div class="log-tags"><span class="tagmini">Note privée</span></div>`) : ''}</button>`;
+      ${(e.note || '').trim() ? `<p class="log-note">${esc(e.note)}</p>` : ''}${e.ev && e.ev.n ? `<p class="log-note"><b>Ce qui a changé le soir :</b> ${esc(e.ev.n)}</p>` : ''}${state.priv[d] ? (logPriv ? `<div class="log-priv">${LOCK_SVG}<p>${esc(logPriv[d] || 'Note illisible sur cet appareil.')}</p></div>` : `<div class="log-tags"><span class="tagmini">Note privée</span></div>`) : ''}</button>`;
   }).join('') : `<article class="card"><p class="empty-note">${onlyNotes ? 'Aucune note pour l’instant.' : 'Le journal est vide pour l’instant.'}</p></article>`;
   html += `<article class="card"><h3 class="section-title">Mes données</h3><p class="hint" style="margin-bottom:12px">Elles ne quittent jamais ton navigateur. Exporte-les pour en garder une copie. Les notes privées n’y sont jamais incluses.</p>
     <div class="pdfrow"><div class="range" role="group" aria-label="Période du PDF">${[30, 90].map(n => `<button type="button" aria-pressed="${n === pdfRange}" data-p="${n}">${n} jours</button>`).join('')}</div><button class="btn main" id="pdf" style="flex:1;min-width:180px">Exporter en PDF pour mon psy</button></div>
@@ -525,7 +559,7 @@ function renderLog() {
 function reportHtml(n) {
   const t = todayIso(), from = addDays(t, -(n - 1)), inds = myInd();
   const days = Object.keys(state.entries).filter(d => d >= from && d <= t).sort();
-  const lab = (k, e) => e[k] == null ? '' : IND[k].labels[k === 's' ? e.s : e[k] - 1];
+  const lab = (k, e) => { const m = lblEntry(e, k); return evOf(e, k) != null && e[k] != null && m.includes('→') ? m.replace(' → ', ' (matin), puis ') + ' (soir)' : m; };
   const rows = inds.map(k => {
     const pts = series(k, n), vs = pts.filter(p => p.v != null).map(p => p.v);
     const prev = mean(series(k, n * 2).slice(0, n).filter(p => p.v != null).map(p => p.v)), cu = mean(vs);
@@ -546,7 +580,7 @@ function reportHtml(n) {
     <h2>Courbes</h2><div class="r-charts">${rows.map(r => r.nb ? `<figure class="chart" style="--c:var(${IND[r.k].c})"><figcaption>${esc(IND[r.k].title)}</figcaption>${chartSvg(r.k, r.pts).replace(/<div class="tip".*$/, '')}</figure>` : '').join('')}</div>
     <h2>Journal jour par jour</h2>
     <table class="r-log"><thead><tr><th>Date</th><th>Réponses</th><th>Repères et notes</th></tr></thead><tbody>
-    ${days.map(d => { const e = state.entries[d]; return `<tr><td>${esc(fromIso(d).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }))}</td><td>${inds.filter(k => e[k] != null).map(k => `${esc(IND[k].title)} : ${esc(lab(k, e))}${k === 's' && e.q != null ? ' (' + esc(IND.q.labels[e.q].toLowerCase()) + ')' : ''}`).join('<br>')}</td><td>${(e.tags || []).length ? '<i>' + (e.tags || []).map(esc).join(', ') + '</i><br>' : ''}${esc(e.note || '').replace(/\n/g, '<br>')}</td></tr>`; }).join('') || '<tr><td colspan="3">Aucune donnée sur cette période.</td></tr>'}
+    ${days.map(d => { const e = state.entries[d]; return `<tr><td>${esc(fromIso(d).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }))}</td><td>${inds.filter(k => ans(e, k)).map(k => `${esc(IND[k].title)} : ${esc(lab(k, e))}${k === 's' && e.q != null ? ' (' + esc(IND.q.labels[e.q].toLowerCase()) + ')' : ''}`).join('<br>')}</td><td>${(e.tags || []).length ? '<i>' + (e.tags || []).map(esc).join(', ') + '</i><br>' : ''}${esc(e.note || '').replace(/\n/g, '<br>')}${e.ev && e.ev.n ? `<br><i>Soir :</i> ${esc(e.ev.n)}` : ''}</td></tr>`; }).join('') || '<tr><td colspan="3">Aucune donnée sur cette période.</td></tr>'}
     </tbody></table>
     <p class="r-note">Ces informations sont des observations personnelles, données à titre indicatif. Elles ne constituent pas un diagnostic.</p>`;
 }
