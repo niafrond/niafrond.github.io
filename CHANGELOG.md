@@ -1,3 +1,9 @@
+## [4.1.0](https://github.com/niafrond/niafrond.github.io/compare/v4.0.0...v4.1.0) (2026-12-18)
+
+### Features
+
+* **mood-track:** notes dans le Journal et écran de réglages ([#822](https://github.com/niafrond/niafrond.github.io/issues/822)) ([5df65a5](https://github.com/niafrond/niafrond.github.io/commit/5df65a5bef5773b510845f933652fd5f86743861))
+
 ## [4.0.0](https://github.com/niafrond/niafrond.github.io/compare/v3.54.0...v4.0.0) (2026-12-18)
 
 ### ⚠ BREAKING CHANGES
