@@ -367,21 +367,22 @@ function series(k, n) {
     days.push({ d, mo, ev, pts: [mo, ev].filter(v => v != null) });
     days[days.length - 1].v = days[days.length - 1].pts.length ? mean(days[days.length - 1].pts) : null;
   }
-  /* moyenne glissante 7 jours : chaque point (matin, soir) compte pour une donnée */
+  /* médiane glissante 7 jours : chaque point (matin, soir) compte pour une donnée */
   days.forEach((p, i) => { const w = days.slice(Math.max(0, i - 6), i + 1).flatMap(x => x.pts); p.m = w.length ? w.reduce((s, x) => s + x, 0) / w.length : null; });
   return days;
 }
 const allPts = arr => arr.flatMap(p => p.pts);
+const median = a => { if (!a.length) return null; const b = [...a].sort((x, y) => x - y), h = b.length >> 1; return b.length % 2 ? b[h] : (b[h - 1] + b[h]) / 2; };
 const mean = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
 
 /* Axe horizontal : deux créneaux par jour (matin puis soir). Créneau 2i = matin du jour i, 2i+1 = soir. */
 const CH = { W: 600, L: 34, R: 10 };
-/* Moyenne glissante 7 jours par créneau (matin puis soir) : le trait passe ainsi par les deux points de chaque jour */
+/* Médiane glissante 7 jours par créneau (matin puis soir) : le trait passe ainsi par les deux points de chaque jour */
 function slotMeans(pts) {
   const out = [];
   pts.forEach((p, i) => {
     const before = pts.slice(Math.max(0, i - 6), i).flatMap(x => x.pts);
-    [[p.mo], [p.mo, p.ev]].forEach(cur => { const w = before.concat(cur.filter(v => v != null)); out.push(w.length ? mean(w) : null); });
+    [[p.mo], [p.mo, p.ev]].forEach(cur => { const w = before.concat(cur.filter(v => v != null)); out.push(w.length ? median(w) : null); });
   });
   return out;
 }
@@ -449,11 +450,11 @@ function insight() {
   const rows = Object.values(state.entries).filter(e => e.s != null);
   const good = rows.filter(e => e.s >= 3), poor = rows.filter(e => e.s <= 1);
   if (good.length < 3 || poor.length < 3) return '';
-  const m = (r, k) => mean(r.map(e => val(e, k)).filter(v => v != null));
+  const m = (r, k) => median(r.flatMap(e => [e[k], evOf(e, k)]).filter(v => v != null));
   const out = myInd().filter(k => k !== 's' && k !== 'x').map(k => ({ k, g: m(good, k), p: m(poor, k) })).filter(o => o.g != null && o.p != null && Math.abs(o.g - o.p) >= 0.6)
     .sort((x, y) => Math.abs(y.g - y.p) - Math.abs(x.g - x.p)).slice(0, 2);
   if (!out.length) return '';
-  const txt = out.map(o => `« ${IND[o.k].title.toLowerCase()} » est en moyenne plus ${o.g > o.p ? 'haut' : 'bas'} (${num(o.g)} contre ${num(o.p)} sur 5)`).join(' ; ');
+  const txt = out.map(o => `« ${IND[o.k].title.toLowerCase()} » est en médiane plus ${o.g > o.p ? 'haut' : 'bas'} (${num(o.g)} contre ${num(o.p)} sur 5)`).join(' ; ');
   return `<article class="card rosy insight"><h3 class="section-title">Une tendance</h3><p>Les jours où tu dors plus de 7 h, ${txt}.</p><p class="hint">Ce sont des tendances observées sur tes réponses, pas un diagnostic.</p></article>`;
 }
 
@@ -463,15 +464,15 @@ function renderTrends() {
   if (!total) {
     html += `<article class="card"><p class="empty-note">Aucune donnée pour l’instant. Réponds aux questions de l’onglet Jour, les courbes apparaîtront ici.</p></article>`;
   } else {
-    html += `<p class="hint">Points pleins : le matin. Cercles : le soir (chaque moment compte comme une donnée). Trait épais : moyenne glissante sur 7 jours, qui gomme les hauts et les bas d’une seule journée.</p>`;
+    html += `<p class="hint">Points pleins : le matin. Cercles : le soir (chaque moment compte comme une donnée). Trait épais : médiane glissante sur 7 jours, qui gomme les hauts et les bas d’une seule journée.</p>`;
     html += insight() + monthCal() + garden();
     myInd().forEach(k => {
       const pts = series(k, range);
-      const cur = mean(allPts(pts));
-      const prev = mean(allPts(series(k, range * 2).slice(0, range)));
+      const cur = median(allPts(pts));
+      const prev = median(allPts(series(k, range * 2).slice(0, range)));
       const delta = cur != null && prev != null ? cur - prev : null;
       const dtxt = delta == null ? 'Pas de période précédente' : (Math.abs(delta) < 0.05 ? 'Stable' : (delta > 0 ? '▲ +' : '▼ −') + num(Math.abs(delta))) + (delta == null ? '' : ' vs période précédente');
-      html += `<article class="card chart-card" data-k="${k}" style="${cs(k)}"><div class="c-head"><h3>${IND[k].title}</h3><div class="c-avg">${cur == null ? '–' : fmtAvg(k, cur)} <small>moy.</small></div></div><div class="delta">${dtxt}</div>
+      html += `<article class="card chart-card" data-k="${k}" style="${cs(k)}"><div class="c-head"><h3>${IND[k].title}</h3><div class="c-avg">${cur == null ? '–' : fmtAvg(k, cur)} <small>méd.</small></div></div><div class="delta">${dtxt}</div>
         <div class="chart" data-k="${k}">${cur == null ? '<p class="empty-note">Pas encore de réponse sur cette période</p>' : chartSvg(k, pts)}</div></article>`;
     });
   }
@@ -490,7 +491,7 @@ function renderTrends() {
       const one = k === 's' ? (e.s == null ? null : esc(IND.s.labels[e.s] + (e.q != null ? ' · ' + IND.q.labels[e.q].toLowerCase() : ''))) : (soir ? (evOf(e, k) == null ? null : esc(IND[k].labels[evOf(e, k) - 1])) : (e[k] == null ? null : esc(IND[k].labels[e[k] - 1])));
       let t = `<b>${esc(fmtShort(p.d))}${k === 's' ? '' : soir ? ' soir' : ' matin'}</b><br>${one == null ? 'Pas de réponse' : one}`;
       const sm = slotMeans(pts)[slot];
-      if (sm != null) t += `<br>Moyenne 7 j : ${fmtAvg(k, sm)}`;
+      if (sm != null) t += `<br>Médiane 7 j : ${fmtAvg(k, sm)}`;
       tip.innerHTML = t; tip.hidden = false;
       tip.style.left = Math.max(60, Math.min(r.width - 60, X / CH.W * r.width)) + 'px'; tip.style.top = '4px';
     };
@@ -588,7 +589,7 @@ function reportHtml(n) {
   const lab = (k, e) => { const m = lblEntry(e, k); return evOf(e, k) != null && e[k] != null && m.includes('→') ? m.replace(' → ', ' (matin), puis ') + ' (soir)' : m; };
   const rows = inds.map(k => {
     const pts = series(k, n), vs = allPts(pts);
-    const prev = mean(allPts(series(k, n * 2).slice(0, n))), cu = mean(vs);
+    const prev = median(allPts(series(k, n * 2).slice(0, n))), cu = median(vs);
     const d = cu != null && prev != null ? cu - prev : null;
     return { k, pts, cu, d, nb: vs.length, mn: vs.length ? Math.min(...vs) : null, mx: vs.length ? Math.max(...vs) : null };
   });
@@ -598,10 +599,10 @@ function reportHtml(n) {
   return `<h1>Suivi du ${esc(fmtShort(from))} au ${esc(fmtShort(t))} (${n} jours)</h1>
     <p class="r-meta">Document généré le ${esc(new Date().toLocaleDateString('fr-FR', { dateStyle: 'long' }))} à partir des réponses saisies par la personne elle-même. ${days.length} jour${days.length > 1 ? 's' : ''} renseigné${days.length > 1 ? 's' : ''} sur ${n}.</p>
     <h2>Synthèse</h2>
-    <table><thead><tr><th>Indicateur</th><th>Moyenne</th><th>Min – Max</th><th>Réponses</th><th>Évolution*</th></tr></thead><tbody>
+    <table><thead><tr><th>Indicateur</th><th>Médiane</th><th>Min – Max</th><th>Réponses</th><th>Évolution*</th></tr></thead><tbody>
     ${rows.map(r => `<tr><td>${esc(IND[r.k].title)}</td><td>${f(r.k, r.cu)}</td><td>${r.mn == null ? '–' : fmtAvg(r.k, r.mn).replace('/5', '') + ' – ' + fmtAvg(r.k, r.mx)}</td><td>${r.nb}</td><td>${r.d == null ? '–' : Math.abs(r.d) < 0.05 ? 'stable' : (r.d > 0 ? '+' : '−') + num(Math.abs(r.d))}</td></tr>`).join('')}
     </tbody></table>
-    <p class="r-note">Échelles de 1 à 5 (sommeil en heures). *Écart avec les ${n} jours précédents. Courbes : points pleins = matin, cercles = soir, trait épais = moyenne glissante sur 7 jours (matin et soir comptés comme deux données).</p>
+    <p class="r-note">Échelles de 1 à 5 (sommeil en heures). *Écart avec les ${n} jours précédents. Courbes : points pleins = matin, cercles = soir, trait épais = médiane glissante sur 7 jours (matin et soir comptés comme deux données).</p>
     ${tags ? `<p><b>Repères les plus notés :</b> ${tags}.</p>` : ''}
     <h2>Courbes</h2><div class="r-charts">${rows.map(r => r.nb ? `<figure class="chart" style="--c:var(${IND[r.k].c})"><figcaption>${esc(IND[r.k].title)}</figcaption>${chartSvg(r.k, r.pts).replace(/<div class="tip".*$/, '')}</figure>` : '').join('')}</div>
     <h2>Journal jour par jour</h2>
