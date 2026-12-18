@@ -1,3 +1,9 @@
+## [4.3.0](https://github.com/niafrond/niafrond.github.io/compare/v4.2.0...v4.3.0) (2026-12-18)
+
+### Features
+
+* **mood-track:** deux points par jour sur les courbes ([#824](https://github.com/niafrond/niafrond.github.io/issues/824)) ([566e772](https://github.com/niafrond/niafrond.github.io/commit/566e77256fc4f94fb9a842da23f244e64a3b4f8d))
+
 ## [4.2.0](https://github.com/niafrond/niafrond.github.io/compare/v4.1.0...v4.2.0) (2026-12-18)
 
 ### Features
