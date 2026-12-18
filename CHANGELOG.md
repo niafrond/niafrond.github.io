@@ -1,3 +1,9 @@
+## [4.2.0](https://github.com/niafrond/niafrond.github.io/compare/v4.1.0...v4.2.0) (2026-12-18)
+
+### Features
+
+* **mood-track:** point du soir facultatif et calendrier matin/soir ([#823](https://github.com/niafrond/niafrond.github.io/issues/823)) ([832d38a](https://github.com/niafrond/niafrond.github.io/commit/832d38a3f944e067bb596fc407dadcee8cce8c10))
+
 ## [4.1.0](https://github.com/niafrond/niafrond.github.io/compare/v4.0.0...v4.1.0) (2026-12-18)
 
 ### Features
