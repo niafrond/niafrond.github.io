@@ -361,10 +361,17 @@ function flash() { const s = $('saved'); if (!s) return; s.textContent = 'Enregi
 let range = 30;
 function series(k, n) {
   const t = todayIso(); const days = [];
-  for (let i = 0; i < n; i++) { const d = addDays(t, -(n - 1 - i)); days.push({ d, v: val(getEntry(d), k) }); }
-  days.forEach((p, i) => { const w = days.slice(Math.max(0, i - 6), i + 1).filter(x => x.v != null); p.m = w.length ? w.reduce((s, x) => s + x.v, 0) / w.length : null; });
+  for (let i = 0; i < n; i++) {
+    const d = addDays(t, -(n - 1 - i)), e = getEntry(d);
+    const mo = e ? (k === 's' ? (e.s == null ? null : IND.s.hours[e.s]) : (e[k] == null ? null : e[k])) : null, ev = e && k !== 's' ? evOf(e, k) : null;
+    days.push({ d, mo, ev, pts: [mo, ev].filter(v => v != null) });
+    days[days.length - 1].v = days[days.length - 1].pts.length ? mean(days[days.length - 1].pts) : null;
+  }
+  /* moyenne glissante 7 jours : chaque point (matin, soir) compte pour une donnée */
+  days.forEach((p, i) => { const w = days.slice(Math.max(0, i - 6), i + 1).flatMap(x => x.pts); p.m = w.length ? w.reduce((s, x) => s + x, 0) / w.length : null; });
   return days;
 }
+const allPts = arr => arr.flatMap(p => p.pts);
 const mean = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
 
 function chartSvg(k, pts) {
@@ -374,7 +381,8 @@ function chartSvg(k, pts) {
   let g = (k === 's' ? [5, 7, 9] : [1, 3, 5]).map(t => `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}"/><text x="${L - 6}" y="${y(t) + 4}" text-anchor="end">${t}</text>`).join('');
   const lab = [0, Math.floor((pts.length - 1) / 2), pts.length - 1];
   g += lab.map((i, j) => `<text x="${x(i)}" y="${H - 6}" text-anchor="${j === 0 ? 'start' : j === 2 ? 'end' : 'middle'}">${fmtShort(pts[i].d)}</text>`).join('');
-  const dots = pts.map((p, i) => p.v == null ? '' : `<circle class="dot" cx="${x(i)}" cy="${y(p.v)}" r="${pts.length > 45 ? 4 : 5.5}"/>`).join('');
+  const r = pts.length > 45 ? 3.5 : 5, off = p => (p.mo != null && p.ev != null) ? r * 0.6 : 0;
+  const dots = pts.map((p, i) => (p.mo == null ? '' : `<circle class="dot" cx="${x(i) - off(p)}" cy="${y(p.mo)}" r="${r}"/>`) + (p.ev == null ? '' : `<circle class="dot ev" cx="${x(i) + off(p)}" cy="${y(p.ev)}" r="${r}"/>`)).join('');
   let path = '', seg = [];
   const segs = [];
   pts.forEach((p, i) => { if (p.m == null) return; seg.push([x(i), y(p.m)]); });
@@ -443,12 +451,12 @@ function renderTrends() {
   if (!total) {
     html += `<article class="card"><p class="empty-note">Aucune donnée pour l’instant. Réponds aux questions de l’onglet Jour, les courbes apparaîtront ici.</p></article>`;
   } else {
-    html += `<p class="hint">Points : chaque jour. Trait épais : moyenne glissante sur 7 jours, qui gomme les hauts et les bas d’une seule journée.</p>`;
+    html += `<p class="hint">Points pleins : le matin. Cercles : le soir (chaque moment compte comme une donnée). Trait épais : moyenne glissante sur 7 jours, qui gomme les hauts et les bas d’une seule journée.</p>`;
     html += insight() + monthCal() + garden();
     myInd().forEach(k => {
       const pts = series(k, range);
-      const cur = mean(pts.filter(p => p.v != null).map(p => p.v));
-      const prev = mean(series(k, range * 2).slice(0, range).filter(p => p.v != null).map(p => p.v));
+      const cur = mean(allPts(pts));
+      const prev = mean(allPts(series(k, range * 2).slice(0, range)));
       const delta = cur != null && prev != null ? cur - prev : null;
       const dtxt = delta == null ? 'Pas de période précédente' : (Math.abs(delta) < 0.05 ? 'Stable' : (delta > 0 ? '▲ +' : '▼ −') + num(Math.abs(delta))) + (delta == null ? '' : ' vs période précédente');
       html += `<article class="card chart-card" data-k="${k}" style="${cs(k)}"><div class="c-head"><h3>${IND[k].title}</h3><div class="c-avg">${cur == null ? '–' : fmtAvg(k, cur)} <small>moy.</small></div></div><div class="delta">${dtxt}</div>
@@ -565,8 +573,8 @@ function reportHtml(n) {
   const days = Object.keys(state.entries).filter(d => d >= from && d <= t).sort();
   const lab = (k, e) => { const m = lblEntry(e, k); return evOf(e, k) != null && e[k] != null && m.includes('→') ? m.replace(' → ', ' (matin), puis ') + ' (soir)' : m; };
   const rows = inds.map(k => {
-    const pts = series(k, n), vs = pts.filter(p => p.v != null).map(p => p.v);
-    const prev = mean(series(k, n * 2).slice(0, n).filter(p => p.v != null).map(p => p.v)), cu = mean(vs);
+    const pts = series(k, n), vs = allPts(pts);
+    const prev = mean(allPts(series(k, n * 2).slice(0, n))), cu = mean(vs);
     const d = cu != null && prev != null ? cu - prev : null;
     return { k, pts, cu, d, nb: vs.length, mn: vs.length ? Math.min(...vs) : null, mx: vs.length ? Math.max(...vs) : null };
   });
@@ -579,7 +587,7 @@ function reportHtml(n) {
     <table><thead><tr><th>Indicateur</th><th>Moyenne</th><th>Min – Max</th><th>Réponses</th><th>Évolution*</th></tr></thead><tbody>
     ${rows.map(r => `<tr><td>${esc(IND[r.k].title)}</td><td>${f(r.k, r.cu)}</td><td>${r.mn == null ? '–' : fmtAvg(r.k, r.mn).replace('/5', '') + ' – ' + fmtAvg(r.k, r.mx)}</td><td>${r.nb}</td><td>${r.d == null ? '–' : Math.abs(r.d) < 0.05 ? 'stable' : (r.d > 0 ? '+' : '−') + num(Math.abs(r.d))}</td></tr>`).join('')}
     </tbody></table>
-    <p class="r-note">Échelles de 1 à 5 (sommeil en heures). *Écart avec les ${n} jours précédents. Trait épais des courbes : moyenne glissante sur 7 jours.</p>
+    <p class="r-note">Échelles de 1 à 5 (sommeil en heures). *Écart avec les ${n} jours précédents. Courbes : points pleins = matin, cercles = soir, trait épais = moyenne glissante sur 7 jours (matin et soir comptés comme deux données).</p>
     ${tags ? `<p><b>Repères les plus notés :</b> ${tags}.</p>` : ''}
     <h2>Courbes</h2><div class="r-charts">${rows.map(r => r.nb ? `<figure class="chart" style="--c:var(${IND[r.k].c})"><figcaption>${esc(IND[r.k].title)}</figcaption>${chartSvg(r.k, r.pts).replace(/<div class="tip".*$/, '')}</figure>` : '').join('')}</div>
     <h2>Journal jour par jour</h2>
