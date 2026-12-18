@@ -317,3 +317,5 @@ body.locked > *:not(#lockscreen) { display: none !important; }
 .ev-q .ask { font-size: .98rem; }
 .ev-prev { margin: 4px 0 0; font-size: .78rem; color: color-mix(in srgb, var(--ink) 65%, transparent); }
 .ev-input { width: 100%; border: 0; border-radius: 14px; padding: 12px 14px; background: #fff; min-height: 46px; }
+
+.chart .dot.ev { fill: var(--surface, #fff); stroke: var(--c); stroke-width: 2.5; opacity: .95; }
