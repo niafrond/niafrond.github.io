@@ -51,3 +51,6 @@ Carnet de bord quotidien pour un suivi psychologique : anxiété, sommeil, capac
 - 2026-12-18 (notes dans le Journal) :
   - Sous chaque journée du Journal, la note du jour s'affiche en entier (plus de troncature). Les jours qui n'ont qu'une note privée figurent aussi dans la liste.
   - Notes privées : étiquette « Note privée » par défaut ; le bouton « Afficher les notes privées » (visible seulement si des notes privées existent et que le verrouillage est actif) demande le déverrouillage du téléphone, déchiffre toutes les notes et les affiche sous leur journée (bloc violet avec cadenas). Elles se recachent instantanément au moindre changement de menu, au verrouillage de l'app, au passage en arrière-plan, après 90 s sans toucher, ou via « Masquer les notes privées ». Elles restent hors PDF et hors export.
+
+- 2026-12-18 (réglages) :
+  - Bouton « Réglages » (engrenage) en haut à droite de chaque écran, route `#reglages`. L'écran regroupe les rappels (midi, soir, autorisation des notifications) et le verrouillage (activer/désactiver), déplacés hors du Journal. Le Journal ne garde que la liste des jours et « Mes données ». Bouton retour vers l'onglet précédent. Le texte « Tout reste sur cet appareil » est masqué sous 440 px pour garder le nom sur une ligne.

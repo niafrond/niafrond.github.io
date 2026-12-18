@@ -25,7 +25,8 @@ button { cursor: pointer; }
 [hidden] { display: none !important; }
 
 .app { max-width: 560px; margin: 0 auto; padding: 20px 16px calc(110px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 20px; }
-.top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.top { display: flex; align-items: center; gap: 12px; }
+.top .brand { flex: 1; }
 .brand { font: 800 1.05rem var(--display); margin: 0; letter-spacing: .01em; }
 .privacy { margin: 0; font-size: .78rem; color: var(--muted); }
 .view { display: flex; flex-direction: column; gap: 16px; }
@@ -304,3 +305,8 @@ body.locked > *:not(#lockscreen) { display: none !important; }
 .log-priv { display: flex; gap: 10px; align-items: flex-start; background: linear-gradient(135deg, #3a2c78, #5b3fb5); color: #fff; border-radius: 14px; padding: 10px 12px; }
 .log-priv svg { flex: none; margin-top: 2px; width: 16px; height: 16px; }
 .log-priv p { margin: 0; font-size: .88rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.gear { width: 44px; height: 44px; border-radius: 50%; background: #fff; display: grid; place-items: center; color: var(--ink); flex: none; }
+.gear svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.brand { white-space: nowrap; }
+@media (max-width: 440px) { .privacy { display: none; } }
