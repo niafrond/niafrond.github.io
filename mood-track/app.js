@@ -376,6 +376,15 @@ const mean = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
 
 /* Axe horizontal : deux créneaux par jour (matin puis soir). Créneau 2i = matin du jour i, 2i+1 = soir. */
 const CH = { W: 600, L: 34, R: 10 };
+/* Moyenne glissante 7 jours par créneau (matin puis soir) : le trait passe ainsi par les deux points de chaque jour */
+function slotMeans(pts) {
+  const out = [];
+  pts.forEach((p, i) => {
+    const before = pts.slice(Math.max(0, i - 6), i).flatMap(x => x.pts);
+    [[p.mo], [p.mo, p.ev]].forEach(cur => { const w = before.concat(cur.filter(v => v != null)); out.push(w.length ? mean(w) : null); });
+  });
+  return out;
+}
 const slotX = (slot, n) => CH.L + (slot + 0.5) * (CH.W - CH.L - CH.R) / (2 * n);
 function chartSvg(k, pts) {
   const n = pts.length, { W, L, R } = CH, H = n <= 7 ? 204 : 190, T = 10, B = n <= 7 ? 42 : 28, [lo, hi] = k === 's' ? [4, 9] : [1, 5];
@@ -388,10 +397,10 @@ function chartSvg(k, pts) {
   if (n <= 7) g += pts.map((p, i) => `<text class="mom" x="${slotX(2 * i, n)}" y="${H - 6}" text-anchor="middle">matin</text><text class="mom" x="${slotX(2 * i + 1, n)}" y="${H - 6}" text-anchor="middle">soir</text>`).join('');
   const r = n > 45 ? 2.5 : n > 20 ? 3.5 : 5, sw = r < 4 ? 1.6 : 2.5;
   const dots = pts.map((p, i) => (p.mo == null ? '' : `<circle class="dot" cx="${slotX(2 * i, n)}" cy="${y(p.mo)}" r="${r}"/>`) + (p.ev == null ? '' : `<circle class="dot ev" cx="${slotX(2 * i + 1, n)}" cy="${y(p.ev)}" r="${r}" style="stroke-width:${sw}"/>`)).join('');
-  const seg = []; pts.forEach((p, i) => { if (p.m != null) seg.push([dayX(i), y(p.m)]); });
+  const sm = slotMeans(pts), seg = []; sm.forEach((m, j) => { if (m != null) seg.push([slotX(j, n), y(m)]); });
   const path = seg.length > 1 ? `<path class="avg" d="M${seg.map(s => s.map(v => v.toFixed(1)).join(' ')).join(' L')}"/>` : '';
-  const last = [...pts].map((p, i) => ({ p, i })).filter(o => o.p.m != null).pop();
-  const end = last ? `<circle class="end" cx="${dayX(last.i)}" cy="${y(last.p.m)}" r="5.5"/>` : '';
+  const lj = sm.map((m, j) => m != null ? j : -1).filter(j => j >= 0).pop();
+  const end = lj != null ? `<circle class="end" cx="${slotX(lj, n)}" cy="${y(sm[lj])}" r="5.5"/>` : '';
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Courbe ${IND[k].title}">${g}${dots}${path}${end}<line class="cross" y1="${T}" y2="${H - B}" x1="-10" x2="-10"/></svg><div class="tip" hidden></div>`;
 }
 
@@ -480,7 +489,8 @@ function renderTrends() {
       const e = getEntry(p.d) || {};
       const one = k === 's' ? (e.s == null ? null : esc(IND.s.labels[e.s] + (e.q != null ? ' · ' + IND.q.labels[e.q].toLowerCase() : ''))) : (soir ? (evOf(e, k) == null ? null : esc(IND[k].labels[evOf(e, k) - 1])) : (e[k] == null ? null : esc(IND[k].labels[e[k] - 1])));
       let t = `<b>${esc(fmtShort(p.d))}${k === 's' ? '' : soir ? ' soir' : ' matin'}</b><br>${one == null ? 'Pas de réponse' : one}`;
-      if (p.m != null) t += `<br>Moyenne 7 j : ${fmtAvg(k, p.m)}`;
+      const sm = slotMeans(pts)[slot];
+      if (sm != null) t += `<br>Moyenne 7 j : ${fmtAvg(k, sm)}`;
       tip.innerHTML = t; tip.hidden = false;
       tip.style.left = Math.max(60, Math.min(r.width - 60, X / CH.W * r.width)) + 'px'; tip.style.top = '4px';
     };
