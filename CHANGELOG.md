@@ -1,3 +1,9 @@
+## [4.4.0](https://github.com/niafrond/niafrond.github.io/compare/v4.3.1...v4.4.0) (2026-12-18)
+
+### Features
+
+* **mood-track:** matin et soir sur l'axe des courbes, trait continu et médiane ([#826](https://github.com/niafrond/niafrond.github.io/issues/826)) ([d69185a](https://github.com/niafrond/niafrond.github.io/commit/d69185a7b3f4ea767cb8d388cdfc0de70bbfa88e))
+
 ## [4.3.1](https://github.com/niafrond/niafrond.github.io/compare/v4.3.0...v4.3.1) (2026-12-18)
 
 ### Bug Fixes

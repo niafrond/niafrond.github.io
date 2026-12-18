@@ -2,10 +2,10 @@
 // It mirrors root /version.js so that Capacitor (webDir: flash-guess) can bundle it.
 export const SITE_SEMVER = {
   major: 4,
-  minor: 3,
-  patch: 1,
+  minor: 4,
+  patch: 0,
   prerelease: '',
-  buildDate: '2026-12-18T23:31:28.313Z',
+  buildDate: '2026-12-18T23:42:51.046Z',
 };
 
 export function getVersion() {
