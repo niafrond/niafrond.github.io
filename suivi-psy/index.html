@@ -4,14 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Suivi psy</title>
-<meta name="claude:search" content="Carnet de bord quotidien pour suivre son anxiété, son sommeil et sa capacité à se mettre aux tâches importantes. On règle trois curseurs, ajoute des repères et une note, puis on lit des courbes lissées sur 7, 30 ou 90 jours. Interface douce et épurée, données gardées dans le navigateur et effaçables en un clic. Proche d'un journal d'humeur ou d'un mood tracker.">
-<meta name="theme-color" content="#f6f4f8">
+<meta name="claude:search" content="Carnet de bord quotidien pour suivre son anxiété, son sommeil et sa capacité à se mettre aux tâches importantes. On règle trois curseurs, ajoute des repères et une note, puis on lit des courbes lissées sur 7, 30 ou 90 jours. Interface douce, pastel et épurée, avec météo intérieure, calendrier coloré et petit jardin, données gardées dans le navigateur et effaçables en un clic. Proche d'un journal d'humeur ou d'un mood tracker.">
+<meta name="theme-color" content="#fbf7f1">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <script async src="https://stats.fontaine.one/count.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Fraunces:opsz,wght@9..144,400;9..144,600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -32,6 +32,7 @@
   <a href="#log" data-tab="log">Journal</a>
 </nav>
 
+<div id="breath" class="breath" role="dialog" aria-label="Exercice de respiration" hidden></div>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 <script src="app.js"></script>
 </body>

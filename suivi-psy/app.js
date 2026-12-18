@@ -54,15 +54,61 @@ function opts(k, sel, key) {
     labels.map((l, i) => `<button type="button" class="opt" style="--n:${i + (labels.length === 3 ? 1 : 0) * 1}" data-key="${key}" data-i="${i}" aria-pressed="${sel === i}"><i></i>${esc(l)}</button>`).join('') + '</div>';
 }
 
+
+const PROMPTS = ['Qu’est-ce qui t’a fait sourire aujourd’hui ?', 'Qu’est-ce qui t’a pesé aujourd’hui ?', 'De quoi aurais-tu besoin en ce moment ?', 'Une petite victoire à noter ?', 'Qu’est-ce qui t’a aidé à tenir ?'];
+let pi = Math.floor(Date.now() / 864e5) % PROMPTS.length;
+
+function weather(a) {
+  const sun = '<circle class="sun" cx="38" cy="38" r="15"/><g stroke="#f7c95c" stroke-width="4" stroke-linecap="round"><path d="M38 10v6M38 60v6M10 38h6M60 38h6M18 18l4 4M54 54l4 4M58 18l-4 4M22 54l-4 4"/></g>';
+  const cl = '<path class="cl" d="M22 62c-8 0-13-5-13-11s5-11 12-11c2-9 9-14 18-14 10 0 17 7 18 16 6 1 10 5 10 10 0 6-5 10-11 10z"/>';
+  const rain = '<path class="rain" d="M28 66l-3 7M42 66l-3 7M56 66l-3 7"/>';
+  let g;
+  if (a == null) g = sun.replace('cx="38" cy="38"', 'cx="30" cy="32"') .replace(/<g.*<\/g>/, '') + '<g transform="translate(6 4) scale(.85)">' + cl + '</g>';
+  else if (a <= 2) g = sun;
+  else if (a === 3) g = '<g transform="translate(-6 -6) scale(.8)">' + sun + '</g><g transform="translate(8 6) scale(.9)">' + cl + '</g>';
+  else if (a === 4) g = '<g transform="translate(0 -4)">' + cl + '</g>';
+  else g = '<g transform="translate(0 -8)">' + cl + '</g>' + rain;
+  return `<svg class="wx" viewBox="0 0 80 80" aria-hidden="true">${g}</svg>`;
+}
+const WX_TXT = ['Pas encore de météo : dis-moi comment ça va.', 'Grand ciel dégagé.', 'Plutôt dégagé.', 'Quelques nuages, ça passe.', 'Ciel chargé. Va doucement.', 'Averses. Tu as le droit de ralentir.'];
+
+function greeting() {
+  const h = new Date().getHours();
+  return h < 5 ? 'Bonne nuit' : h < 12 ? 'Bonjour' : h < 18 ? 'Bon après-midi' : 'Bonsoir';
+}
+function daysSinceLast() {
+  const ks = Object.keys(state.entries).sort(); if (!ks.length) return null;
+  return Math.round((fromIso(todayIso()) - fromIso(ks[ks.length - 1])) / 864e5);
+}
+
+function breathe() {
+  const el = $('breath'); el.hidden = false;
+  el.innerHTML = '<div class="orb" id="orb"></div><div class="word" id="bw">Prépare-toi…</div><p class="hint">Inspire par le nez 4 secondes, expire doucement 6 secondes. Six respirations suffisent.</p><button class="btn" id="bstop">Terminer</button>';
+  let n = 0, timers = [];
+  const stop = () => { timers.forEach(clearTimeout); el.hidden = true; el.innerHTML = ''; };
+  const cycle = () => {
+    if (n >= 6) { $('bw').textContent = 'Bravo. Prends un instant.'; $('orb').className = 'orb out'; return; }
+    $('bw').textContent = 'Inspire'; $('orb').className = 'orb in';
+    timers.push(setTimeout(() => { $('bw').textContent = 'Expire'; $('orb').className = 'orb out'; }, 4000));
+    timers.push(setTimeout(() => { n++; cycle(); }, 10000));
+  };
+  timers.push(setTimeout(cycle, 1200));
+  $('bstop').onclick = stop; $('bstop').focus();
+}
+
 function renderToday() {
   const e = getEntry(cur) || {};
   const isToday = cur === todayIso();
   const allTags = [...DEFAULT_TAGS, ...state.tags];
   const done = [e.a, e.s, e.d].filter(v => v != null).length;
+  const gap = daysSinceLast();
+  const hero = isToday ? `<article class="card hero">${weather(e.a)}<div><h2>${greeting()} !</h2><p>${e.a == null && gap > 2 ? 'Content de te revoir. Il n’y a pas de bonne ou de mauvaise réponse.' : esc(WX_TXT[e.a == null ? 0 : e.a])}</p>
+      <div class="hero-actions"><button class="btn soft" id="breathe">Respirer 1 minute</button></div></div></article>` : '';
   $('view-today').innerHTML = `
+    ${hero}
     <div class="daynav">
       <button class="icon-btn" id="prev" aria-label="Jour précédent"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-      <h2>${isToday ? 'Aujourd’hui' : esc(fmtLong(cur))}<small>${isToday ? esc(fmtLong(cur)) : done + ' réponse' + (done > 1 ? 's' : '') + ' sur 3'}</small></h2>
+      <h2>${isToday ? 'Ton check-in' : esc(fmtLong(cur))}<small>${isToday ? esc(fmtLong(cur)) + ' · ' : ''}${done} réponse${done > 1 ? 's' : ''} sur 3, toutes facultatives</small></h2>
       <button class="icon-btn" id="next" aria-label="Jour suivant" ${isToday ? 'disabled' : ''}><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
     </div>
     <article class="card metric" data-k="a"><p class="ask">${Q.a.ask}</p>${opts('a', e.a == null ? -1 : e.a - 1, 'a')}</article>
@@ -71,8 +117,9 @@ function renderToday() {
     <article class="card metric" data-k="d"><p class="ask">${Q.d.ask}</p>${opts('d', e.d == null ? -1 : e.d - 1, 'd')}</article>
     <article class="card"><h3 class="section-title">Repères du jour (facultatif)</h3>
       <div class="chips" id="chips">${allTags.map(t => `<button type="button" class="chip" aria-pressed="${(e.tags || []).includes(t)}" data-tag="${esc(t)}">${esc(t)}</button>`).join('')}<button type="button" class="chip add" id="addtag">+ Ajouter</button></div></article>
-    <article class="card"><h3 class="section-title">Note libre (facultatif)</h3>
-      <textarea id="note" placeholder="Un déclencheur, une petite victoire, ce que tu veux dire à ton psy…">${esc(e.note || '')}</textarea>
+    <article class="card"><h3 class="section-title">Journal (facultatif)</h3>
+      <div class="prompt-row"><p class="ask" id="prompt">${esc(PROMPTS[pi])}</p><button type="button" class="linkbtn" id="nextq">Autre question</button></div>
+      <textarea id="note" aria-label="Note du jour" placeholder="Quelques mots suffisent, ou ce que tu veux dire à ton psy…">${esc(e.note || '')}</textarea>
       <p class="saved" id="saved">Enregistré uniquement sur cet appareil</p></article>`;
 
   $('prev').onclick = () => { cur = addDays(cur, -1); renderToday(); };
@@ -100,6 +147,8 @@ function renderToday() {
     inp.onkeydown = ev => { if (ev.key === 'Enter') ok(); if (ev.key === 'Escape') renderToday(); };
     inp.onblur = ok;
   };
+  $('nextq').onclick = () => { pi = (pi + 1) % PROMPTS.length; $('prompt').textContent = PROMPTS[pi]; };
+  if ($('breathe')) $('breathe').onclick = breathe;
   let t;
   $('note').oninput = ev => { clearTimeout(t); t = setTimeout(() => { patch(cur, { note: ev.target.value }); flash(); }, 400); };
 }
@@ -133,6 +182,52 @@ function chartSvg(k, pts) {
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Courbe ${Q[k].title}">${g}${dots}${path}${end}<line class="cross" y1="${T}" y2="${H - B}" x1="-10" x2="-10"/></svg><div class="tip" hidden></div>`;
 }
 
+
+function monthCal() {
+  const t = fromIso(todayIso()), y = t.getFullYear(), m = t.getMonth();
+  const first = new Date(y, m, 1), lead = (first.getDay() + 6) % 7, nd = new Date(y, m + 1, 0).getDate();
+  let cells = ['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(d => `<div class="dow">${d}</div>`).join('') + '<button class="pad" disabled aria-hidden="true"></button>'.repeat(lead);
+  for (let d = 1; d <= nd; d++) {
+    const k = `${y}-${pad(m + 1)}-${pad(d)}`, e = getEntry(k), future = k > todayIso();
+    const lv = e && e.a != null ? ' l' + e.a : '';
+    cells += `<button type="button" data-d="${k}" class="${lv}${e ? ' has' : ''}${k === todayIso() ? ' today' : ''}" ${future ? 'disabled' : ''} aria-label="${esc(fmtLong(k))}${e && e.a != null ? ', ' + Q.a.labels[e.a - 1] : ''}">${d}</button>`;
+  }
+  return `<article class="card sky"><h3 class="section-title">${esc(t.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }))} · anxiété du jour</h3><div class="cal">${cells}</div>
+    <div class="legend">Calme ${[1, 2, 3, 4, 5].map(n => `<i style="background:var(--w${n})"></i>`).join('')} Tendu</div></article>`;
+}
+
+function plant(n) {
+  const base = '<ellipse class="soil" cx="20" cy="35" rx="13" ry="4"/>';
+  if (!n) return `<svg class="plant" viewBox="0 0 40 40" aria-hidden="true">${base}</svg>`;
+  let g = '<path class="st" d="M20 34V' + (n === 1 ? 26 : n === 2 ? 18 : 14) + '"/>';
+  if (n === 1) g += '<ellipse class="lf" cx="16" cy="26" rx="4.5" ry="2.8" transform="rotate(-25 16 26)"/><ellipse class="lf" cx="24" cy="26" rx="4.5" ry="2.8" transform="rotate(25 24 26)"/>';
+  if (n >= 2) g += '<ellipse class="lf" cx="14" cy="26" rx="5.5" ry="3" transform="rotate(-25 14 26)"/><ellipse class="lf" cx="26" cy="22" rx="5.5" ry="3" transform="rotate(25 26 22)"/>';
+  if (n === 3) g += '<g class="fl"><circle cx="20" cy="9" r="4"/><circle cx="14.5" cy="13" r="4"/><circle cx="25.5" cy="13" r="4"/><circle cx="16.5" cy="19" r="0"/></g><circle class="ct" cx="20" cy="12.5" r="3"/>';
+  return `<svg class="plant" viewBox="0 0 40 40" aria-hidden="true">${base}${g}</svg>`;
+}
+function garden() {
+  const t = todayIso(); let cells = '', n3 = 0;
+  for (let i = 27; i >= 0; i--) {
+    const d = addDays(t, -i), e = getEntry(d) || {};
+    const n = [e.a, e.s, e.d].filter(v => v != null).length; if (n === 3) n3++;
+    cells += `<div title="${esc(fmtShort(d))}">${plant(n)}</div>`;
+  }
+  return `<article class="card sunny"><h3 class="section-title">Mon jardin · 28 derniers jours</h3><div class="garden">${cells}</div>
+    <p class="hint" style="margin-top:10px">Chaque réponse fait pousser la plante du jour. Les jours vides restent simplement de la terre, sans pression.${n3 ? ' ' + n3 + ' fleur' + (n3 > 1 ? 's' : '') + ' ce mois-ci.' : ''}</p></article>`;
+}
+function insight() {
+  const rows = Object.values(state.entries).filter(e => e.s != null);
+  const good = rows.filter(e => e.s >= 3), poor = rows.filter(e => e.s <= 1);
+  if (good.length < 3 || poor.length < 3) return '';
+  const m = (r, k) => mean(r.filter(e => e[k] != null).map(e => e[k]));
+  const dg = m(good, 'd'), dp = m(poor, 'd'), ag = m(good, 'a'), ap = m(poor, 'a');
+  const out = [];
+  if (dg != null && dp != null && dg - dp >= 0.5) out.push(`les jours où tu dors plus de 7 h, tu as plus de facilité à te mettre aux tâches importantes (${num(dg)} contre ${num(dp)} sur 5)`);
+  if (ag != null && ap != null && ap - ag >= 0.5) out.push(`ton anxiété semble plus basse après une bonne nuit (${num(ag)} contre ${num(ap)} sur 5)`);
+  if (!out.length) return '';
+  return `<article class="card rosy insight"><h3 class="section-title">Une tendance</h3><p>Tu sembles avoir un lien entre sommeil et énergie : ${out.join(' ; ')}.</p><p class="hint">Ce sont des tendances observées sur tes réponses, pas un diagnostic.</p></article>`;
+}
+
 function renderTrends() {
   const total = Object.keys(state.entries).length;
   let html = `<div class="range" role="group" aria-label="Période">${[7, 30, 90].map(n => `<button type="button" aria-pressed="${n === range}" data-r="${n}">${n} jours</button>`).join('')}</div>`;
@@ -140,6 +235,7 @@ function renderTrends() {
     html += `<article class="card"><p class="empty-note">Aucune donnée pour l’instant. Réponds à trois questions dans l’onglet Jour, les courbes apparaîtront ici.</p></article>`;
   } else {
     html += `<p class="hint">Points : chaque jour. Trait épais : moyenne glissante sur 7 jours, qui gomme les hauts et les bas d’une seule journée.</p>`;
+    html += insight() + monthCal() + garden();
     ORDER.forEach(k => {
       const pts = series(k, range);
       const cur = mean(pts.filter(p => p.v != null).map(p => p.v));
@@ -151,7 +247,8 @@ function renderTrends() {
     });
   }
   $('view-trends').innerHTML = html;
-  document.querySelectorAll('.range button').forEach(b => b.onclick = () => { range = +b.dataset.r; renderTrends(); });
+  document.querySelectorAll('.cal button[data-d]').forEach(b => b.onclick = () => { cur = b.dataset.d; location.hash = '#today'; });
+  document.querySelectorAll('.range button[data-r]').forEach(b => b.onclick = () => { range = +b.dataset.r; renderTrends(); });
   document.querySelectorAll('.chart').forEach(el => {
     const k = el.dataset.k, svg = el.querySelector('svg'); if (!svg) return;
     const pts = series(k, range), tip = el.querySelector('.tip'), cross = svg.querySelector('.cross');

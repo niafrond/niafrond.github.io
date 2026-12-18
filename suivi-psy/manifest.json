@@ -4,7 +4,7 @@
   "description": "Carnet quotidien : anxiété, sommeil, élan pour les tâches. Données locales.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#f6f4f8",
-  "theme_color": "#f6f4f8",
+  "background_color": "#fbf7f1",
+  "theme_color": "#fbf7f1",
   "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
 }
