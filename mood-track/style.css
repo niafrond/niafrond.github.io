@@ -332,14 +332,14 @@ body.locked > *:not(#lockscreen) { display: none !important; }
 
 /* Liens entre indicateurs */
 .corr-list { display: flex; flex-direction: column; gap: 6px; }
-.corr-row { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(70px, 1fr) 44px; align-items: center; gap: 10px; width: 100%; text-align: left; border: 2px solid transparent; border-radius: 12px; background: rgba(255,255,255,.6); padding: 8px 10px; min-height: 44px; }
+.corr-row { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(60px, 1fr) auto; align-items: center; gap: 10px; width: 100%; text-align: left; border: 2px solid transparent; border-radius: 12px; background: rgba(255,255,255,.6); padding: 8px 10px; min-height: 44px; }
 .corr-row[aria-pressed="true"] { border-color: var(--ink); background: #fff; }
 .corr-names { font-size: .84rem; font-weight: 500; line-height: 1.2; }
 .corr-bar { position: relative; height: 10px; border-radius: 99px; background: var(--soft); }
 .corr-bar::before { content: ''; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: color-mix(in srgb, var(--ink) 35%, transparent); }
 .corr-bar i { position: absolute; top: 0; bottom: 0; border-radius: 99px; }
 .corr-bar i.pos, .corr-legend i.pos { background: var(--slp); } .corr-bar i.neg, .corr-legend i.neg { background: var(--anx); }
-.corr-val { font-variant-numeric: tabular-nums; font-weight: 700; font-size: .86rem; text-align: right; }
+.corr-val { font-variant-numeric: tabular-nums; font-weight: 700; font-size: .86rem; text-align: right; white-space: nowrap; }
 .corr-legend { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; font-size: .74rem; color: color-mix(in srgb, var(--ink) 70%, transparent); }
 .corr-legend i { display: inline-block; width: 22px; height: 8px; border-radius: 99px; margin-right: 6px; vertical-align: middle; }
 .corr-text { margin: 10px 0 6px; font-size: .92rem; }

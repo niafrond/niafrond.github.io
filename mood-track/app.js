@@ -488,12 +488,12 @@ function corrCompute() {
   }
   return { ks, pairs };
 }
-const strength = r => { const v = Math.abs(r); return v < .2 ? 'très faible' : v < .4 ? 'faible' : v < .6 ? 'modérée' : 'forte'; };
-const rtxt = r => (r > 0 ? '+' : r < 0 ? '−' : '') + Math.abs(r).toFixed(2).replace('.', ',');
+const strength = r => { const v = Math.abs(r); return v < .2 ? 'quasi inexistant' : v < .4 ? 'léger' : v < .6 ? 'net' : 'très net'; };
+const rword = r => { const v = Math.abs(r); return v < .2 ? 'Aucun' : v < .4 ? 'Léger' : v < .6 ? 'Net' : 'Très net'; };
 const rcol = r => r == null ? 'var(--soft)' : `color-mix(in srgb, var(${r >= 0 ? '--slp' : '--anx'}) ${Math.round(18 + Math.min(1, Math.abs(r)) * 72)}%, #fff)`;
 function corrSentence(p) {
   const A = IND[p.a], B = IND[p.b], hi = k => IND[k].labels[4], lo = k => IND[k].labels[0];
-  return `Les jours où ${A.title.toLowerCase()} va vers « ${hi(p.a)} », ${B.title.toLowerCase()} va plutôt vers « ${p.r > 0 ? hi(p.b) : lo(p.b)} ».`;
+  return `Les jours où « ${A.title.toLowerCase()} » est du côté « ${hi(p.a)} », « ${B.title.toLowerCase()} » est souvent du côté « ${p.r > 0 ? hi(p.b) : lo(p.b)} ».`;
 }
 function scatterSvg(p) {
   const W = 600, H = 300, L = 46, R = 14, T = 12, B = 44, A = p.a, Bk = p.b;
@@ -510,41 +510,41 @@ function scatterSvg(p) {
   if (sxx) { const sl = sxy / sxx, f = v => my + sl * (v - mx), x0 = Math.min(...p.xs), x1 = Math.max(...p.xs); const cl = v => Math.max(by0, Math.min(by1, v)); line = `<line class="trend ${p.r >= 0 ? 'pos' : 'neg'}" x1="${X(x0)}" y1="${Y(cl(f(x0)))}" x2="${X(x1)}" y2="${Y(cl(f(x1)))}"/>`; }
   const axA = `<text x="${(L + W - R) / 2}" y="${H - 6}" text-anchor="middle" class="axt">${esc(IND[A].title)} : ${esc(IND[A].labels[0])} → ${esc(IND[A].labels[4])}</text>`;
   const axB = `<text transform="translate(12 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle" class="axt">${esc(IND[Bk].title)}</text>`;
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Nuage de points ${esc(IND[A].title)} et ${esc(IND[Bk].title)}">${g}${bub}${line}${axA}${axB}</svg>`;
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Graphique ${esc(IND[A].title)} et ${esc(IND[Bk].title)}">${g}${bub}${line}${axA}${axB}</svg>`;
 }
 function corrSection() {
   const { ks, pairs } = corrCompute();
   if (ks.length < 2) return '';
   const uniq = []; ks.forEach((a, i) => ks.slice(i + 1).forEach(b => uniq.push(pairs[a + b])));
   const ranked = uniq.filter(p => p.r != null).sort((x, y) => Math.abs(y.r) - Math.abs(x.r));
-  const intro = `<h3 class="section-title" style="margin:6px 0 -6px">Liens entre indicateurs</h3>`;
+  const intro = `<h3 class="section-title" style="margin:6px 0 -6px">Ce qui va avec quoi</h3>`;
   if (!ranked.length) return intro + `<article class="card"><p class="empty-note">Il faut au moins ${CORR_MIN} jours avec les deux réponses pour repérer un lien. Continue quelques jours, les liens apparaîtront ici.</p></article>`;
   if (!corrSel || !pairs[corrSel[0] + corrSel[1]] || pairs[corrSel[0] + corrSel[1]].r == null) corrSel = [ranked[0].a, ranked[0].b];
   const sel = pairs[corrSel[0] + corrSel[1]];
   const bars = ranked.slice(0, 8).map(p => `<button type="button" class="corr-row" data-a="${p.a}" data-b="${p.b}" aria-pressed="${(p.a === sel.a && p.b === sel.b) || (p.a === sel.b && p.b === sel.a)}">
       <span class="corr-names">${esc(IND[p.a].title)} · ${esc(IND[p.b].title)}</span>
       <span class="corr-bar" aria-hidden="true"><i class="${p.r >= 0 ? 'pos' : 'neg'}" style="width:${Math.abs(p.r) * 50}%;${p.r >= 0 ? 'left:50%' : `right:50%`}"></i></span>
-      <span class="corr-val">${rtxt(p.r)}</span></button>`).join('');
-  const N = ks.length, showNum = N <= 7;
+      <span class="corr-val">${rword(p.r)}</span></button>`).join('');
+  const N = ks.length;
   const head = `<span></span>` + ks.map((k, i) => `<span class="mx-h">${i + 1}</span>`).join('');
   const rowsH = ks.map((a, i) => `<span class="mx-l">${i + 1} ${esc(IND[a].title)}</span>` + ks.map((b, j) => {
     if (i === j) return `<span class="mx-c diag"></span>`;
     const p = pairs[a + b];
-    return `<button type="button" class="mx-c" data-a="${a}" data-b="${b}" style="background:${rcol(p.r)}" aria-label="${esc(IND[a].title)} et ${esc(IND[b].title)} : ${p.r == null ? 'pas assez de jours' : rtxt(p.r)}">${showNum && p.r != null ? rtxt(p.r).replace('−', '-') : ''}</button>`;
+    return `<button type="button" class="mx-c" data-a="${a}" data-b="${b}" style="background:${rcol(p.r)}" aria-label="${esc(IND[a].title)} et ${esc(IND[b].title)} : ${p.r == null ? 'pas assez de jours' : 'lien ' + strength(p.r)}"></button>`;
   }).join('')).join('');
   return intro + `
     <article class="card corr"><h3 class="section-title">Les liens les plus marqués</h3>
-      <p class="hint" style="margin:-4px 0 10px">Sur tes 90 derniers jours. Barre vers la droite : les deux montent ensemble. Vers la gauche : l’un monte quand l’autre baisse.</p>
+      <p class="hint" style="margin:-4px 0 10px">Sur tes 90 derniers jours, voici ce qui va avec quoi. Barre à droite : les deux évoluent dans le même sens. Barre à gauche : quand l’un monte, l’autre baisse. Touche une ligne pour la voir en détail.</p>
       <div class="corr-list">${bars}</div>
-      <div class="corr-legend"><span><i class="neg"></i>Inverse</span><span class="mid">0</span><span><i class="pos"></i>Ensemble</span></div></article>
+      <div class="corr-legend"><span><i class="neg"></i>L’un monte, l’autre baisse</span><span><i class="pos"></i>Ils évoluent ensemble</span></div></article>
     <article class="card corr"><h3 class="section-title">${esc(IND[sel.a].title)} et ${esc(IND[sel.b].title)}</h3>
       <div class="chart scatter">${scatterSvg(sel)}</div>
-      <p class="corr-text"><b>Lien ${strength(sel.r)} (${rtxt(sel.r)})</b> sur ${sel.n} jours. ${esc(corrSentence(sel))}</p>
-      <p class="hint">Chaque bulle regroupe les jours qui ont la même paire de réponses. Ce sont des tendances observées sur tes réponses : un lien n’est pas une cause, et sur peu de jours il peut être dû au hasard.</p></article>
+      <p class="corr-text"><b>Lien ${strength(sel.r)}</b>, repéré sur ${sel.n} jours. ${esc(corrSentence(sel))}</p>
+      <p class="hint">Chaque bulle représente des jours avec les mêmes réponses (plus elle est grosse, plus il y en a). La ligne montre la pente générale. C’est une habitude repérée dans tes réponses, pas une explication : l’un ne provoque pas forcément l’autre, et sur peu de jours ça peut être une coïncidence.</p></article>
     <article class="card corr"><h3 class="section-title">Vue d’ensemble</h3>
       <div class="mx" style="--n:${N}">${head}${rowsH}</div>
-      <div class="corr-legend"><span><i class="neg"></i>Inverse</span><span class="mid">0</span><span><i class="pos"></i>Ensemble</span></div>
-      <p class="hint" style="margin-top:8px">Touche une case pour voir le nuage de points. Case grise : pas assez de jours communs.</p></article>`;
+      <div class="corr-legend"><span><i class="neg"></i>L’un monte, l’autre baisse</span><span><i class="pos"></i>Ils évoluent ensemble</span></div>
+      <p class="hint" style="margin-top:8px">Plus la case est foncée, plus le lien est net. Touche une case pour la voir en détail. Case grise : pas assez de jours pour savoir.</p></article>`;
 }
 
 function renderTrends() {
