@@ -522,10 +522,10 @@ function corrSection() {
   if (!ranked.length) return intro + `<article class="card"><p class="empty-note">Il faut au moins ${CORR_MIN} jours avec les deux réponses pour repérer un lien. Continue quelques jours, les liens apparaîtront ici.</p></article>`;
   if (!corrSel || !pairs[corrSel[0] + corrSel[1]] || pairs[corrSel[0] + corrSel[1]].r == null) corrSel = [ranked[0].a, ranked[0].b];
   const sel = pairs[corrSel[0] + corrSel[1]];
-  const bars = ranked.slice(0, 8).map(p => `<button type="button" class="corr-row" data-a="${p.a}" data-b="${p.b}" aria-pressed="${(p.a === sel.a && p.b === sel.b) || (p.a === sel.b && p.b === sel.a)}">
-      <span class="corr-names">${esc(IND[p.a].title)} · ${esc(IND[p.b].title)}</span>
-      <span class="corr-bar" aria-hidden="true"><i class="${p.r >= 0 ? 'pos' : 'neg'}" style="width:${Math.abs(p.r) * 50}%;${p.r >= 0 ? 'left:50%' : `right:50%`}"></i></span>
-      <span class="corr-val">${rword(p.r)}</span></button>`).join('');
+  const strong = ranked.filter(p => Math.abs(p.r) >= .4).slice(0, 6);
+  const chip = (k, up) => `<span class="lk-chip" style="${cs(k)}"><b>${esc(IND[k].title)}</b><em class="${up ? 'up' : 'down'}">${up ? '▲ monte' : '▼ baisse'}</em></span>`;
+  const bars = strong.map(p => `<button type="button" class="corr-row" data-a="${p.a}" data-b="${p.b}" aria-pressed="${(p.a === sel.a && p.b === sel.b) || (p.a === sel.b && p.b === sel.a)}" aria-label="Quand ${esc(IND[p.a].title)} monte, ${esc(IND[p.b].title)} ${p.r > 0 ? 'monte' : 'baisse'}">
+      ${chip(p.a, true)}<span class="lk-q" aria-hidden="true">→</span>${chip(p.b, p.r > 0)}</button>`).join('') || '<p class="empty-note">Aucun lien net pour l’instant. Continue à répondre, ils apparaîtront ici.</p>';
   const N = ks.length;
   const head = `<span></span>` + ks.map((k, i) => `<span class="mx-h">${i + 1}</span>`).join('');
   const rowsH = ks.map((a, i) => `<span class="mx-l">${i + 1} ${esc(IND[a].title)}</span>` + ks.map((b, j) => {
@@ -534,14 +534,13 @@ function corrSection() {
     return `<button type="button" class="mx-c" data-a="${a}" data-b="${b}" style="background:${rcol(p.r)}" aria-label="${esc(IND[a].title)} et ${esc(IND[b].title)} : ${p.r == null ? 'pas assez de jours' : 'lien ' + strength(p.r)}"></button>`;
   }).join('')).join('');
   return intro + `
-    <article class="card corr"><h3 class="section-title">Les liens les plus marqués</h3>
-      <p class="hint" style="margin:-4px 0 10px">Sur tes 90 derniers jours, voici ce qui va avec quoi. Barre à droite : les deux évoluent dans le même sens. Barre à gauche : quand l’un monte, l’autre baisse. Touche une ligne pour la voir en détail.</p>
-      <div class="corr-list">${bars}</div>
-      <div class="corr-legend"><span><i class="neg"></i>L’un monte, l’autre baisse</span><span><i class="pos"></i>Ils évoluent ensemble</span></div></article>
+    <article class="card corr"><h3 class="section-title">Ce qui va ensemble</h3>
+      <p class="hint" style="margin:-4px 0 10px">Se lit ainsi : quand le premier change, le second suit. Vu sur tes 90 derniers jours. Touche un schéma pour le voir en détail.</p>
+      <div class="corr-list">${bars}</div></article>
     <article class="card corr"><h3 class="section-title">${esc(IND[sel.a].title)} et ${esc(IND[sel.b].title)}</h3>
       <div class="chart scatter">${scatterSvg(sel)}</div>
-      <p class="corr-text"><b>Lien ${strength(sel.r)}</b>, repéré sur ${sel.n} jours. ${esc(corrSentence(sel))}</p>
-      <p class="hint">Chaque bulle représente des jours avec les mêmes réponses (plus elle est grosse, plus il y en a). La ligne montre la pente générale. C’est une habitude repérée dans tes réponses, pas une explication : l’un ne provoque pas forcément l’autre, et sur peu de jours ça peut être une coïncidence.</p></article>
+      <p class="corr-text"><b>Lien ${strength(sel.r)}</b>, vu sur ${sel.n} jours. ${esc(corrSentence(sel))}</p>
+      <p class="hint">Chaque rond représente des jours où tu as répondu pareil (plus il est gros, plus il y en a). La ligne montre le sens général. Ce n’est pas une explication : l’un ne provoque pas forcément l’autre, et sur peu de jours ça peut être un hasard.</p></article>
     <article class="card corr"><h3 class="section-title">Vue d’ensemble</h3>
       <div class="mx" style="--n:${N}">${head}${rowsH}</div>
       <div class="corr-legend"><span><i class="neg"></i>L’un monte, l’autre baisse</span><span><i class="pos"></i>Ils évoluent ensemble</span></div>
@@ -554,15 +553,15 @@ function renderTrends() {
   if (!total) {
     html += `<article class="card"><p class="empty-note">Aucune donnée pour l’instant. Réponds aux questions de l’onglet Jour, les courbes apparaîtront ici.</p></article>`;
   } else {
-    html += `<p class="hint">Points pleins : le matin. Cercles : le soir. Trait épais : tes réponses point à point. Ligne fine : médiane glissante sur 7 jours, qui gomme les hauts et les bas d’une seule journée.</p>`;
+    html += `<p class="hint">Points pleins : le matin. Cercles : le soir. Trait épais : tes réponses point à point. Ligne fine : ta tendance sur la dernière semaine, qui lisse les hauts et les bas d’une seule journée.</p>`;
     html += insight() + monthCal() + garden();
     myInd().forEach(k => {
       const pts = series(k, range);
       const cur = median(allPts(pts));
       const prev = median(allPts(series(k, range * 2).slice(0, range)));
       const delta = cur != null && prev != null ? cur - prev : null;
-      const dtxt = delta == null ? 'Pas de période précédente' : (Math.abs(delta) < 0.05 ? 'Stable' : (delta > 0 ? '▲ +' : '▼ −') + num(Math.abs(delta))) + (delta == null ? '' : ' vs période précédente');
-      html += `<article class="card chart-card" data-k="${k}" style="${cs(k)}"><div class="c-head"><h3>${IND[k].title}</h3><div class="c-avg">${cur == null ? '–' : fmtAvg(k, cur)} <small>méd.</small></div></div><div class="delta">${dtxt}</div>
+      const dtxt = delta == null ? 'Pas de période précédente' : (Math.abs(delta) < 0.05 ? 'Stable' : (delta > 0 ? '▲ +' : '▼ −') + num(Math.abs(delta))) + (delta == null ? '' : ' par rapport à avant');
+      html += `<article class="card chart-card" data-k="${k}" style="${cs(k)}"><div class="c-head"><h3>${IND[k].title}</h3><div class="c-avg">${cur == null ? '–' : fmtAvg(k, cur)} <small>habituel</small></div></div><div class="delta">${dtxt}</div>
         <div class="chart" data-k="${k}">${cur == null ? '<p class="empty-note">Pas encore de réponse sur cette période</p>' : chartSvg(k, pts)}</div></article>`;
     });
   }
@@ -583,7 +582,7 @@ function renderTrends() {
       const one = k === 's' ? (e.s == null ? null : esc(IND.s.labels[e.s] + (e.q != null ? ' · ' + IND.q.labels[e.q].toLowerCase() : ''))) : (soir ? (evOf(e, k) == null ? null : esc(IND[k].labels[evOf(e, k) - 1])) : (e[k] == null ? null : esc(IND[k].labels[e[k] - 1])));
       let t = `<b>${esc(fmtShort(p.d))}${k === 's' ? '' : soir ? ' soir' : ' matin'}</b><br>${one == null ? 'Pas de réponse' : one}`;
       const sm = slotMeans(pts)[slot];
-      if (sm != null) t += `<br>Médiane 7 j : ${fmtAvg(k, sm)}`;
+      if (sm != null) t += `<br>Tendance sur 7 j : ${fmtAvg(k, sm)}`;
       tip.innerHTML = t; tip.hidden = false;
       tip.style.left = Math.max(60, Math.min(r.width - 60, X / CH.W * r.width)) + 'px'; tip.style.top = '4px';
     };
@@ -691,10 +690,10 @@ function reportHtml(n) {
   return `<h1>Suivi du ${esc(fmtShort(from))} au ${esc(fmtShort(t))} (${n} jours)</h1>
     <p class="r-meta">Document généré le ${esc(new Date().toLocaleDateString('fr-FR', { dateStyle: 'long' }))} à partir des réponses saisies par la personne elle-même. ${days.length} jour${days.length > 1 ? 's' : ''} renseigné${days.length > 1 ? 's' : ''} sur ${n}.</p>
     <h2>Synthèse</h2>
-    <table><thead><tr><th>Indicateur</th><th>Médiane</th><th>Min – Max</th><th>Réponses</th><th>Évolution*</th></tr></thead><tbody>
+    <table><thead><tr><th>Suivi</th><th>Valeur habituelle</th><th>Plus bas – plus haut</th><th>Réponses</th><th>Évolution*</th></tr></thead><tbody>
     ${rows.map(r => `<tr><td>${esc(IND[r.k].title)}</td><td>${f(r.k, r.cu)}</td><td>${r.mn == null ? '–' : fmtAvg(r.k, r.mn).replace('/5', '') + ' – ' + fmtAvg(r.k, r.mx)}</td><td>${r.nb}</td><td>${r.d == null ? '–' : Math.abs(r.d) < 0.05 ? 'stable' : (r.d > 0 ? '+' : '−') + num(Math.abs(r.d))}</td></tr>`).join('')}
     </tbody></table>
-    <p class="r-note">Échelles de 1 à 5 (sommeil en heures). *Écart avec les ${n} jours précédents. Courbes : points pleins = matin, cercles = soir, trait épais = réponses point à point, ligne fine = médiane glissante sur 7 jours (matin et soir comptés comme deux données).</p>
+    <p class="r-note">Échelles de 1 à 5 (sommeil en heures). *Écart avec les ${n} jours précédents. Courbes : points pleins = matin, cercles = soir, trait épais = réponses point à point, ligne fine = tendance sur la dernière semaine (matin et soir comptés séparément).</p>
     ${tags ? `<p><b>Repères les plus notés :</b> ${tags}.</p>` : ''}
     <h2>Courbes</h2><div class="r-charts">${rows.map(r => r.nb ? `<figure class="chart" style="--c:var(${IND[r.k].c})"><figcaption>${esc(IND[r.k].title)}</figcaption>${chartSvg(r.k, r.pts).replace(/<div class="tip".*$/, '')}</figure>` : '').join('')}</div>
     <h2>Journal jour par jour</h2>
