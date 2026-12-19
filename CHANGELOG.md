@@ -1,3 +1,9 @@
+## [4.6.0](https://github.com/niafrond/niafrond.github.io/compare/v4.5.0...v4.6.0) (2026-12-19)
+
+### Features
+
+* **mood-track:** graphes de liens entre indicateurs en langage simple ([#828](https://github.com/niafrond/niafrond.github.io/issues/828)) ([afd6ed1](https://github.com/niafrond/niafrond.github.io/commit/afd6ed1c05b8ad03c30df3de720d1a7c7bf37bd9))
+
 ## [4.5.0](https://github.com/niafrond/niafrond.github.io/compare/v4.4.0...v4.5.0) (2026-12-18)
 
 ### Features
