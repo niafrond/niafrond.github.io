@@ -458,8 +458,9 @@ function insight() {
   const out = myInd().filter(k => k !== 's' && k !== 'x').map(k => ({ k, g: m(good, k), p: m(poor, k) })).filter(o => o.g != null && o.p != null && Math.abs(o.g - o.p) >= 0.6)
     .sort((x, y) => Math.abs(y.g - y.p) - Math.abs(x.g - x.p)).slice(0, 2);
   if (!out.length) return '';
-  const txt = out.map(o => `« ${IND[o.k].title.toLowerCase()} » est en médiane plus ${o.g > o.p ? 'haut' : 'bas'} (${num(o.g)} contre ${num(o.p)} sur 5)`).join(' ; ');
-  return `<article class="card rosy insight"><h3 class="section-title">Une tendance</h3><p>Les jours où tu dors plus de 7 h, ${txt}.</p><p class="hint">Ce sont des tendances observées sur tes réponses, pas un diagnostic.</p></article>`;
+  const lb = (k, v) => IND[k].labels[Math.max(0, Math.min(4, Math.round(v) - 1))];
+  const txt = out.map(o => `<li><b>${esc(IND[o.k].title)}</b> : en général « ${esc(lb(o.k, o.g))} » après une bonne nuit, « ${esc(lb(o.k, o.p))} » après une courte nuit.</li>`).join('');
+  return `<article class="card rosy insight"><h3 class="section-title">Une tendance</h3><p>Ton sommeil semble compter. Bonne nuit = 7 h ou plus, courte nuit = moins de 6 h.</p><ul class="ins-list">${txt}</ul><p class="hint">C’est ce qui revient dans tes réponses, pas un diagnostic.</p></article>`;
 }
 
 /* ---------- Liens entre indicateurs (corrélations de rang, 90 derniers jours) ---------- */

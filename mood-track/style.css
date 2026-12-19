@@ -355,3 +355,4 @@ body.locked > *:not(#lockscreen) { display: none !important; }
 .mx-l { font-size: .72rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 6px; }
 .mx-c { aspect-ratio: 1; border: 0; border-radius: 6px; padding: 0; font-size: .6rem; font-weight: 700; color: #231f2e; min-width: 0; }
 .mx-c.diag { background: transparent; border: 1px dashed var(--line); }
+.ins-list { margin: 8px 0 4px; padding-left: 18px; display: grid; gap: 6px; }
