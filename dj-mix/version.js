@@ -3,9 +3,9 @@
 export const SITE_SEMVER = {
   major: 4,
   minor: 8,
-  patch: 0,
+  patch: 1,
   prerelease: '',
-  buildDate: '2026-12-20T19:53:19.332Z',
+  buildDate: '2026-12-20T20:26:02.684Z',
 };
 
 export function getVersion() {

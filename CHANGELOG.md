@@ -1,3 +1,9 @@
+## [4.8.1](https://github.com/niafrond/niafrond.github.io/compare/v4.8.0...v4.8.1) (2026-12-20)
+
+### Bug Fixes
+
+* **mood-track:** retirer la mention « aujourd'hui » des cartes Tendances ([40dc8e4](https://github.com/niafrond/niafrond.github.io/commit/40dc8e495a2e3466be6a7b71af769a8dcd73ad7f))
+
 ## [4.8.0](https://github.com/niafrond/niafrond.github.io/compare/v4.7.0...v4.8.0) (2026-12-20)
 
 ### Features
