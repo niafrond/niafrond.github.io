@@ -35,20 +35,20 @@ Object.assign(IND, {
   b: { title: 'Déclencheur', ask: 'Quelque chose a-t-il provoqué ou aggravé ton mal-être ?', labels: L5('Non, rien', 'Peu probable', 'Peut-être', 'Probablement', 'Oui, clairement'), c: '--anx', t: '--w4', pal: 'neg' },
   k: { title: 'Consommations', ask: 'Alcool, substances, excitants ?', labels: L5('Aucune', 'Très peu', 'Modérées', 'Importantes', 'Excessives'), c: '--sky', t: '--w2', pal: 'neg' }
 });
-/* Un suivi = une question distincte, « less is better ». Retirés (leurs anciennes réponses restent enregistrées, juste masquées), avec leur remplaçant :
-   Moral → Tristesse ; Envie → Plaisir + Énergie ; Agitation intérieure → Anxiété + Irritabilité ; Niveau d'activité → Énergie ; Relations → Vie sociale ;
-   Humeur → Tristesse + Énergie ; Concentration → Tâches importantes + Charge mentale ; Rythme des pensées → Énergie + Impulsivité ; Estime de soi → Tristesse ; Appétit : aucun. */
-const CORE = ['a', 'r', 't', 'T', 'j', 'e', 'i', 'd', 'w', 's'];
-const EXTRA = ['x', 'h', 'u', 'k', 'b'];
-const CAT_ORDER = ['a', 'r', 't', 'T', 'j', 'e', 'i', 'd', 'w', ...EXTRA, 's'];
-const RETIRED = { o: ['T'], p: ['j', 'e'], g: ['a', 'i'], c: ['e'], l: ['h'], m: ['T', 'e'], f: ['d', 'w'], v: ['e', 'u'], z: ['T'], y: [] };
+/* Un suivi = une question distincte, « less is better » : quand un indicateur en couvre déjà d'autres, on garde celui-là et on retire les autres
+   (leurs anciennes réponses restent enregistrées, juste masquées). Humeur couvre Moral, Tristesse et Estime de soi ; Énergie couvre Envie et Niveau d'activité ;
+   Charge mentale couvre Concentration et Rythme des pensées ; Anxiété couvre Agitation intérieure ; Vie sociale couvre Relations. */
+const CORE = ['a', 'r', 't', 'm', 'j', 'e', 'i', 'd', 'w', 's'];
+const EXTRA = ['x', 'h', 'u', 'y', 'k', 'b'];
+const CAT_ORDER = ['a', 'r', 't', 'm', 'j', 'e', 'i', 'd', 'w', ...EXTRA, 's'];
+const RETIRED = { o: ['m'], T: ['m'], z: ['m'], p: ['e'], c: ['e'], g: ['a'], l: ['h'], f: ['w'], v: ['w'] };
 const ALL_KEYS = [...CAT_ORDER, ...Object.keys(RETIRED)];
 const migrateInd = p => { if (!p || !p.ind) return p; const set = new Set(p.ind); Object.entries(RETIRED).forEach(([o, to]) => { if (set.has(o)) to.forEach(k => set.add(k)); set.delete(o); }); return { ...p, ind: CAT_ORDER.filter(k => set.has(k)) }; };
 const THEMES = [
   { id: 'anx', title: 'Mon anxiété', desc: 'Inquiétudes, pensées qui tournent, tensions dans le corps', ind: ['a', 'r', 't', 's'], t: '--w4' },
   { id: 'foc', title: 'Ma concentration', desc: 'Accomplir ce qui compte, charge mentale, sommeil', ind: ['d', 'w', 's'], t: '--w1' },
-  { id: 'mor', title: 'Mon moral et mes envies', desc: 'Tristesse, plaisir, énergie', ind: ['T', 'j', 'e', 's'], t: '--w2' },
-  { id: 'hb', title: 'Mes hauts et mes bas', desc: 'Variations de tristesse, d’énergie et d’irritabilité d’un jour à l’autre', ind: ['T', 'e', 'i', 's'], t: '--w3' },
+  { id: 'mor', title: 'Mon moral et mes envies', desc: 'Humeur, plaisir, énergie', ind: ['m', 'j', 'e', 's'], t: '--w2' },
+  { id: 'hb', title: 'Mes hauts et mes bas', desc: 'Variations d’humeur, d’énergie et d’irritabilité d’un jour à l’autre', ind: ['m', 'e', 'i', 's'], t: '--w3' },
   { id: 'ess', title: 'Je ne sais pas encore', desc: 'On commence par l’essentiel : anxiété, sommeil, tâches importantes', ind: ['a', 's', 'd'], t: '--w5' }
 ];
 const PAL = {
@@ -843,8 +843,8 @@ function startOnboarding(editing) {
 function obHints() {
   const has = k => ob.ind.has(k);
   return {
-    bip: ob.themes.has('hb') || ['e', 'i', 'u'].filter(has).length >= 2,
-    dep: ob.themes.has('mor') || ['T', 'j', 'e'].filter(has).length >= 3
+    bip: ob.themes.has('hb') || ['m', 'e', 'i'].filter(has).length >= 3,
+    dep: ob.themes.has('mor') || ['m', 'j', 'e'].filter(has).length >= 3
   };
 }
 const obRows = keys => keys.map(k => `<button type="button" class="ind-row" data-k="${k}" style="--t:var(${IND[k].t})" aria-pressed="${ob.ind.has(k)}"><span class="tick">✓</span><div><b>${IND[k].title}</b><small>${esc(IND[k].ask)}</small>${k === 'x' ? '<small>Question sensible. Si ta réponse est difficile, l’app te donne des numéros d’aide.</small>' : ''}</div></button>`).join('');
@@ -891,7 +891,7 @@ function renderOnboarding() {
     if ($('oall')) $('oall').onclick = () => { keepRem(); ob.showAll = !ob.showAll; renderOnboarding(); };
     $('omore').onclick = () => {
       keepRem();
-      if (more && !ob.sugg) { const s = new Set(); if (bip) ['u', 'h'].forEach(k => s.add(k)); if (dep) ['h'].forEach(k => s.add(k)); s.forEach(k => ob.ind.add(k)); ob.sugg = true; }
+      if (more && !ob.sugg) { const s = new Set(); if (bip) ['u', 'h'].forEach(k => s.add(k)); if (dep) ['h', 'y'].forEach(k => s.add(k)); s.forEach(k => ob.ind.add(k)); ob.sugg = true; }
       ob.step = 3; renderOnboarding(); window.scrollTo(0, 0);
     };
     if ($('oskip')) $('oskip').onclick = obFinish;
