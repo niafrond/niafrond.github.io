@@ -1,3 +1,10 @@
+## [4.9.0](https://github.com/niafrond/niafrond.github.io/compare/v4.8.1...v4.9.0) (2026-12-20)
+
+### Features
+
+* **mood-track:** ajouter les suivis tristesse, plaisir, charge mentale et déclencheur ([41244c3](https://github.com/niafrond/niafrond.github.io/commit/41244c32b0fee071e6a0a197bbcc8d695fb5cc0f))
+* **mood-track:** choisir les questions depuis les réglages ([f305f8f](https://github.com/niafrond/niafrond.github.io/commit/f305f8fab590cafdd0dd823eff2fd26b4063a809))
+
 ## [4.8.1](https://github.com/niafrond/niafrond.github.io/compare/v4.8.0...v4.8.1) (2026-12-20)
 
 ### Bug Fixes
