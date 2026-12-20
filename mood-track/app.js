@@ -699,12 +699,22 @@ function renderSettings() {
   html += `<article class="card"><h3 class="section-title">Rappels</h3>${remHtml(state.reminders, 'lg')}
     ${perm === 'default' ? '<div class="data-actions" style="margin-top:12px"><button class="btn" id="notif">Autoriser les notifications</button></div>' : ''}
     <p class="hint" style="margin-top:10px">${perm === 'granted' ? 'Notifications autorisées. ' : perm === 'denied' ? 'Notifications bloquées dans ce navigateur. ' : perm === 'unsupported' ? 'Notifications non disponibles ici. ' : ''}Elles arrivent quand l’app est ouverte ou installée et active en arrière-plan.</p></article>`;
+  const mine = new Set(myInd());
+  const qrow = k => `<button type="button" class="ind-row" data-q="${k}" style="--t:var(${IND[k].t});margin-bottom:8px" aria-pressed="${mine.has(k)}"><span class="tick">✓</span><div><b>${IND[k].title}</b><small>${esc(IND[k].ask)}</small>${k === 'x' ? '<small>Question sensible. Si ta réponse est difficile, l’app te donne des numéros d’aide.</small>' : ''}</div></button>`;
+  html += `<article class="card"><h3 class="section-title">Mes questions</h3><p class="hint" style="margin-bottom:10px">Coche les questions que tu veux voir chaque jour. Moins il y en a, plus c’est rapide. Tes réponses déjà saisies sont conservées.</p>
+    <h4 class="wk-h">L’essentiel</h4>${CORE.map(qrow).join('')}<h4 class="wk-h">Pour affiner</h4>${EXTRA.map(qrow).join('')}<p class="hint" id="qmsg"></p></article>`;
   const hasPriv = Object.keys(state.priv).length > 0;
   html += `<article class="card"><h3 class="section-title">Verrouillage</h3>${!lockSupported()
     ? '<p class="hint">Indisponible ici : il faut ouvrir l’app en https dans un navigateur qui gère le verrouillage du téléphone.</p>'
     : state.lock ? `<p class="hint" style="margin-bottom:10px">Activé : l’app demande le déverrouillage du téléphone à chaque ouverture, quand elle passe en arrière-plan et après 3 minutes sans toucher.</p><button class="btn" id="lockoff" ${hasPriv ? 'disabled' : ''}>Désactiver le verrouillage</button>${hasPriv ? '<p class="hint" style="margin-top:8px">Impossible tant que des notes privées existent.</p>' : ''}`
     : '<p class="hint" style="margin-bottom:10px">L’app est visible sans déverrouillage. Active le verrouillage pour protéger son contenu.</p><button class="btn" id="lockon">Activer le verrouillage</button>'}</article>`;
   $('view-settings').innerHTML = html;
+  document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => {
+    const k = b.dataset.q, set = new Set(myInd()); set.has(k) ? set.delete(k) : set.add(k);
+    if ([...set].filter(x => x !== 's').length < 1) { $('qmsg').textContent = 'Garde au moins une question en plus du sommeil.'; return; }
+    state.profile = { ...(state.profile || {}), ind: CAT_ORDER.filter(x => set.has(x)) }; save();
+    b.setAttribute('aria-pressed', set.has(k)); $('qmsg').textContent = '';
+  });
   $('sback').onclick = () => { location.hash = '#' + (lastTab === 'reglages' ? 'today' : lastTab); };
   ['noon-on', 'noon-t', 'eve-on', 'eve-t'].forEach(i => $('lg-' + i).onchange = () => { Object.assign(state.reminders, readRem('lg')); save(); if (state.reminders.noon.on || state.reminders.eve.on) askNotif().then(() => renderSettings()); });
   if ($('notif')) $('notif').onclick = () => askNotif().then(() => renderSettings());
@@ -747,7 +757,7 @@ function renderLog() {
   document.querySelectorAll('.log-item').forEach(b => b.onclick = () => { cur = b.dataset.d; location.hash = '#today'; });
   document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { pdfRange = +b.dataset.p; renderLog(); });
   $('pdf').onclick = () => printReport(pdfRange);
-  $('mq').onclick = () => startOnboarding(true);
+  $('mq').onclick = () => { location.hash = '#reglages'; };
   $('exp').onclick = () => {
     const blob = new Blob([JSON.stringify((({ priv, lock, ...pub }) => ({ app: 'mood-track', version: 1, ...pub }))(state), null, 2)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `mood-track-${todayIso()}.json`; a.click();
