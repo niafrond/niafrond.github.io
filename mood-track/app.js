@@ -12,7 +12,7 @@ const IND = {
   d: { title: 'Tâches importantes', ask: 'Te mettre à ce qui comptait aujourd’hui ?', labels: L5('Impossible', 'Dur', 'Moyen', 'Plutôt facile', 'Facile'), c: '--drv', t: '--w1', pal: 'pos' },
   f: { title: 'Concentration', ask: 'Garder ta concentration aujourd’hui ?', labels: L5('Impossible', 'Dur', 'Moyen', 'Plutôt facile', 'Facile'), c: '--slp', t: '--w3', pal: 'pos' },
   g: { title: 'Agitation intérieure', ask: 'Ton agitation intérieure ?', labels: L5('Aucune', 'Légère', 'Moyenne', 'Forte', 'Très forte'), c: '--anx', t: '--w4', pal: 'neg' },
-  m: { title: 'Humeur', ask: 'Ton humeur aujourd’hui ?', labels: L5('Très basse', 'Basse', 'Stable', 'Haute', 'Très haute'), c: '--slp', t: '--w3', pal: 'mid' },
+  m: { title: 'Humeur', ask: 'Ton humeur aujourd’hui ?', labels: L5('Très basse', 'Basse', 'Équilibrée', 'Haute', 'Très haute'), c: '--slp', t: '--w3', pal: 'mid' },
   p: { title: 'Envie', ask: 'Ton envie de faire des choses ?', labels: L5('Aucune', 'Peu', 'Moyenne', 'Plutôt oui', 'Beaucoup'), c: '--drv', t: '--w1', pal: 'pos' },
   e: { title: 'Énergie', ask: 'Ton niveau d’énergie ?', labels: L5('Épuisement', 'Bas', 'Normal', 'Haut', 'Débordant'), c: '--sky', t: '--w2', pal: 'mid' },
   v: { title: 'Rythme des pensées', ask: 'Tes pensées allaient…', labels: L5('Très lentement', 'Lentement', 'Normalement', 'Vite', 'Très vite'), c: '--pink', t: '--w5', pal: 'mid' },
@@ -27,7 +27,7 @@ Object.assign(IND, {
   c: { title: 'Niveau d’activité', ask: 'Ton niveau d’activité et de projets ?', labels: L5('Très ralenti', 'Ralenti', 'Habituel', 'Très actif', 'Débordant'), c: '--sky', t: '--w2', pal: 'mid' },
   h: { title: 'Vie sociale', ask: 'Ta vie sociale aujourd’hui ?', labels: L5('Isolement', 'Retrait', 'Habituelle', 'Très sociable', 'Besoin excessif'), c: '--pink', t: '--w5', pal: 'mid' },
   l: { title: 'Relations', ask: 'Tes relations avec les autres ?', labels: L5('Très sereines', 'Sereines', 'Moyennes', 'Tendues', 'Conflictuelles'), c: '--anx', t: '--w4', pal: 'neg' },
-  z: { title: 'Estime de soi', ask: 'Comment tu te vois aujourd’hui ?', labels: L5('Très bas', 'Bas', 'Stable', 'Haut', 'Excessif'), c: '--slp', t: '--w3', pal: 'mid' },
+  z: { title: 'Estime de soi', ask: 'Comment tu te vois aujourd’hui ?', labels: L5('Très bas', 'Bas', 'Correcte', 'Haut', 'Excessif'), c: '--slp', t: '--w3', pal: 'mid' },
   y: { title: 'Appétit', ask: 'Ton appétit aujourd’hui ?', labels: L5('Très diminué', 'Diminué', 'Habituel', 'Augmenté', 'Très augmenté'), c: '--drv', t: '--w1', pal: 'mid' },
   k: { title: 'Consommations', ask: 'Alcool, substances, excitants ?', labels: L5('Aucune', 'Très peu', 'Modérées', 'Importantes', 'Excessives'), c: '--sky', t: '--w2', pal: 'neg' }
 });
@@ -44,7 +44,11 @@ const THEMES = [
 const PAL = {
   neg: ['--w1', '--w2', '--w3', '--w4', '--w5'], pos: ['--w5', '--w4', '--w3', '--w2', '--w1'], mid: ['--sky', '--w2', '--w1', '--w4', '--w5']
 };
-const fmtAvg = (k, v) => k === 's' ? num(v) + ' h' : IND[k].labels[Math.max(1, Math.min(5, Math.round(v))) - 1];
+const fmtAvg = (k, v) => {
+  if (k === 's') return num(v) + ' h';
+  const r = Math.max(1, Math.min(5, Math.round(v))), l = IND[k].labels[r - 1];
+  return Math.abs(v - r) >= 0.25 ? 'Plutôt ' + l.charAt(0).toLowerCase() + l.slice(1) : l;
+};
 const DEFAULT_IND = ['a', 's', 'd'];
 const myInd = () => CAT_ORDER.filter(k => (state.profile ? state.profile.ind : DEFAULT_IND).includes(k));
 
@@ -561,7 +565,7 @@ function renderTrends() {
       const prev = median(allPts(series(k, range * 2).slice(0, range)));
       const delta = cur != null && prev != null ? cur - prev : null;
       const dtxt = delta == null ? 'Pas de période précédente' : (Math.abs(delta) < 0.05 ? 'Stable' : (delta > 0 ? '▲ +' : '▼ −') + num(Math.abs(delta))) + (delta == null ? '' : ' par rapport à avant');
-      html += `<article class="card chart-card" data-k="${k}" style="${cs(k)}"><div class="c-head"><h3>${IND[k].title}</h3><div class="c-avg">${cur == null ? '–' : fmtAvg(k, cur)} <small>habituel</small></div></div><div class="delta">${dtxt}</div>
+      html += `<article class="card chart-card" data-k="${k}" style="${cs(k)}"><div class="c-head"><h3>${IND[k].title}</h3><div class="c-avg">${cur == null ? '–' : fmtAvg(k, cur)}</div></div><div class="delta">${dtxt}</div>
         <div class="chart" data-k="${k}">${cur == null ? '<p class="empty-note">Pas encore de réponse sur cette période</p>' : chartSvg(k, pts)}</div></article>`;
     });
   }
