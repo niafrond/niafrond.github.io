@@ -35,13 +35,18 @@ Object.assign(IND, {
   b: { title: 'Déclencheur', ask: 'Quelque chose a-t-il provoqué ou aggravé ton mal-être ?', labels: L5('Non, rien', 'Peu probable', 'Peut-être', 'Probablement', 'Oui, clairement'), c: '--anx', t: '--w4', pal: 'neg' },
   k: { title: 'Consommations', ask: 'Alcool, substances, excitants ?', labels: L5('Aucune', 'Très peu', 'Modérées', 'Importantes', 'Excessives'), c: '--sky', t: '--w2', pal: 'neg' }
 });
-const CORE = ['a', 'r', 't', 'd', 'f', 'g', 'm', 'p', 'e', 'v', 'i', 's'];
-const EXTRA = ['o', 'x', 'u', 'c', 'h', 'z', 'y', 'l', 'k', 'T', 'j', 'w', 'b'];
-const CAT_ORDER = ['a', 'r', 't', 'd', 'f', 'g', 'm', 'p', 'e', 'v', 'i', ...EXTRA, 's'];
+/* Un suivi = une question distincte. Retirés pour chevauchement (leurs anciennes réponses restent enregistrées, juste masquées) :
+   Moral → Humeur + Tristesse ; Envie → Plaisir + Énergie ; Agitation intérieure → Anxiété + Irritabilité ; Niveau d'activité → Énergie ; Relations → Vie sociale. */
+const CORE = ['a', 'r', 't', 'T', 'j', 'e', 'm', 'f', 'd', 'i', 'v', 's'];
+const EXTRA = ['w', 'x', 'u', 'h', 'z', 'y', 'k', 'b'];
+const CAT_ORDER = ['a', 'r', 't', 'T', 'j', 'e', 'm', 'f', 'd', 'i', 'v', ...EXTRA, 's'];
+const RETIRED = { o: ['m', 'T'], p: ['j', 'e'], g: ['a', 'i'], c: ['e'], l: ['h'] };
+const ALL_KEYS = [...CAT_ORDER, ...Object.keys(RETIRED)];
+const migrateInd = p => { if (!p || !p.ind) return p; const set = new Set(p.ind); Object.entries(RETIRED).forEach(([o, to]) => { if (set.has(o)) to.forEach(k => set.add(k)); set.delete(o); }); return { ...p, ind: CAT_ORDER.filter(k => set.has(k)) }; };
 const THEMES = [
   { id: 'anx', title: 'Mon anxiété', desc: 'Inquiétudes, pensées qui tournent, tensions dans le corps', ind: ['a', 'r', 't', 's'], t: '--w4' },
-  { id: 'foc', title: 'Ma concentration', desc: 'Se mettre aux tâches, rester concentré, agitation intérieure', ind: ['d', 'f', 'g', 's'], t: '--w1' },
-  { id: 'mor', title: 'Mon moral et mes envies', desc: 'Humeur, envie de faire des choses, énergie', ind: ['m', 'p', 'e', 's'], t: '--w2' },
+  { id: 'foc', title: 'Ma concentration', desc: 'Se mettre aux tâches, rester concentré, charge mentale', ind: ['d', 'f', 'w', 's'], t: '--w1' },
+  { id: 'mor', title: 'Mon moral et mes envies', desc: 'Humeur, tristesse, plaisir, énergie', ind: ['m', 'T', 'j', 'e', 's'], t: '--w2' },
   { id: 'hb', title: 'Mes hauts et mes bas', desc: 'Variations d’humeur, d’énergie et de rythme des pensées d’un jour à l’autre', ind: ['m', 'e', 'v', 'i', 's'], t: '--w3' },
   { id: 'ess', title: 'Je ne sais pas encore', desc: 'On commence par l’essentiel : anxiété, sommeil, tâches importantes', ind: ['a', 's', 'd'], t: '--w5' }
 ];
@@ -75,7 +80,7 @@ const DEF_REM = () => ({ noon: { on: false, t: '12:30' }, eve: { on: false, t: '
 let state = load();
 function blank() { return { entries: {}, tags: [], profile: null, reminders: DEF_REM(), priv: {}, lock: null, bilans: {} }; }
 function load() {
-  try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && o.entries) return { entries: o.entries, tags: o.tags || [], profile: o.profile || (Object.keys(o.entries).length ? { ind: DEFAULT_IND } : null), reminders: Object.assign(DEF_REM(), o.reminders || {}), priv: o.priv || {}, lock: o.lock || null, bilans: o.bilans || {} }; } catch (e) {}
+  try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && o.entries) return { entries: o.entries, tags: o.tags || [], profile: migrateInd(o.profile) || (Object.keys(o.entries).length ? { ind: DEFAULT_IND } : null), reminders: Object.assign(DEF_REM(), o.reminders || {}), priv: o.priv || {}, lock: o.lock || null, bilans: o.bilans || {} }; } catch (e) {}
   return blank();
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); return true; } catch (e) { return false; } }
@@ -118,7 +123,7 @@ function patch(day, change) {
     change = Object.assign({}, change, { ev: Object.keys(ev).length ? ev : undefined });
   }
   const e = Object.assign({}, state.entries[day] || {}, change, { ts: Date.now() });
-  const empty = !CAT_ORDER.some(k => e[k] != null) && e.q == null && !(e.ev && Object.keys(e.ev).length) && !(e.tags && e.tags.length) && !(e.note && e.note.trim());
+  const empty = !ALL_KEYS.some(k => e[k] != null) && e.q == null && !(e.ev && Object.keys(e.ev).length) && !(e.tags && e.tags.length) && !(e.note && e.note.trim());
   if (empty) delete state.entries[day]; else state.entries[day] = e;
   save();
 }
@@ -127,7 +132,7 @@ function patch(day, change) {
 /* ---------- Rappels (midi, puis soir si rien n'a été saisi) ---------- */
 const hm = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
 const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
-function doneToday() { const e = getEntry(todayIso()); return !!e && CAT_ORDER.some(k => ans(e, k)); }
+function doneToday() { const e = getEntry(todayIso()); return !!e && ALL_KEYS.some(k => ans(e, k)); }
 function dueReminder() {
   const r = state.reminders; if (!state.profile || doneToday()) return null;
   const n = nowMin();
@@ -768,7 +773,7 @@ function renderLog() {
     try {
       const o = JSON.parse(await ev.target.files[0].text());
       if (!o.entries) throw 0;
-      Object.assign(state.entries, o.entries); state.tags = [...new Set([...state.tags, ...(o.tags || [])])]; if (!state.profile && o.profile) state.profile = o.profile; if (o.reminders) Object.assign(state.reminders, o.reminders); save();
+      Object.assign(state.entries, o.entries); state.tags = [...new Set([...state.tags, ...(o.tags || [])])]; if (!state.profile && o.profile) state.profile = migrateInd(o.profile); if (o.reminders) Object.assign(state.reminders, o.reminders); save();
       toast('Données importées'); renderLog();
     } catch (e) { toast('Fichier illisible'); }
   };
@@ -838,7 +843,7 @@ function obHints() {
   const has = k => ob.ind.has(k);
   return {
     bip: ob.themes.has('hb') || ['m', 'e', 'v', 'i'].filter(has).length >= 3,
-    dep: ob.themes.has('mor') || ['m', 'p', 'e'].filter(has).length >= 3
+    dep: ob.themes.has('mor') || ['m', 'T', 'j', 'e'].filter(has).length >= 3
   };
 }
 const obRows = keys => keys.map(k => `<button type="button" class="ind-row" data-k="${k}" style="--t:var(${IND[k].t})" aria-pressed="${ob.ind.has(k)}"><span class="tick">✓</span><div><b>${IND[k].title}</b><small>${esc(IND[k].ask)}</small>${k === 'x' ? '<small>Question sensible. Si ta réponse est difficile, l’app te donne des numéros d’aide.</small>' : ''}</div></button>`).join('');
@@ -885,7 +890,7 @@ function renderOnboarding() {
     if ($('oall')) $('oall').onclick = () => { keepRem(); ob.showAll = !ob.showAll; renderOnboarding(); };
     $('omore').onclick = () => {
       keepRem();
-      if (more && !ob.sugg) { const s = new Set(); if (bip) ['u', 'c', 'z', 'h'].forEach(k => s.add(k)); if (dep) ['o', 'z', 'h', 'y'].forEach(k => s.add(k)); s.forEach(k => ob.ind.add(k)); ob.sugg = true; }
+      if (more && !ob.sugg) { const s = new Set(); if (bip) ['u', 'e', 'z', 'h'].forEach(k => s.add(k)); if (dep) ['T', 'z', 'h', 'y'].forEach(k => s.add(k)); s.forEach(k => ob.ind.add(k)); ob.sugg = true; }
       ob.step = 3; renderOnboarding(); window.scrollTo(0, 0);
     };
     if ($('oskip')) $('oskip').onclick = obFinish;
