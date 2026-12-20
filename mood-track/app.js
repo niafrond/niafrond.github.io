@@ -44,10 +44,15 @@ const THEMES = [
 const PAL = {
   neg: ['--w1', '--w2', '--w3', '--w4', '--w5'], pos: ['--w5', '--w4', '--w3', '--w2', '--w1'], mid: ['--sky', '--w2', '--w1', '--w4', '--w5']
 };
+/* « Plutôt X » n'a de sens qu'avec un adjectif (« plutôt calme ») ; sinon on dit « Entre X et Y » (jamais « plutôt pas du tout »). */
+const NO_PLUTOT = /^(Très |Pas |Un peu|Peu$|Aucun|Sans |Beaucoup|Épuisement|Isolement|Retrait|Besoin|Normalement)/;
 const fmtAvg = (k, v) => {
   if (k === 's') return num(v) + ' h';
-  const r = Math.max(1, Math.min(5, Math.round(v))), l = IND[k].labels[r - 1];
-  return Math.abs(v - r) >= 0.25 ? 'Plutôt ' + l.charAt(0).toLowerCase() + l.slice(1) : l;
+  const L = IND[k].labels, r = Math.max(1, Math.min(5, Math.round(v))), l = L[r - 1], low = x => x.charAt(0).toLowerCase() + x.slice(1);
+  if (Math.abs(v - r) < 0.25 || l.startsWith('Plutôt ')) return l;
+  if (!NO_PLUTOT.test(l)) return 'Plutôt ' + low(l);
+  const a = Math.max(1, Math.min(4, Math.floor(v)));
+  return 'Entre « ' + low(L[a - 1]) + ' » et « ' + low(L[a]) + ' »';
 };
 const DEFAULT_IND = ['a', 's', 'd'];
 const myInd = () => CAT_ORDER.filter(k => (state.profile ? state.profile.ind : DEFAULT_IND).includes(k));

@@ -1,4 +1,4 @@
-const CACHE = 'mood-track-v1.14.6';
+const CACHE = 'mood-track-v1.14.7';
 const ASSETS = ['./', './index.html', './style.css', './app.js', './manifest.json', './icon.svg'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
