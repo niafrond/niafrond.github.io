@@ -9,10 +9,10 @@ const IND = {
   a: { title: 'Anxiété', ask: 'Dans l’ensemble, ton anxiété aujourd’hui ?', labels: L5('Très calme', 'Calme', 'Moyen', 'Tendu', 'Très tendu'), c: '--anx', t: '--w4', pal: 'neg' },
   r: { title: 'Pensées en boucle', ask: 'Tes pensées tournaient en boucle ?', labels: L5('Pas du tout', 'Un peu', 'Moyen', 'Souvent', 'Sans arrêt'), c: '--pink', t: '--w5', pal: 'neg' },
   t: { title: 'Tensions du corps', ask: 'Ton corps était…', labels: L5('Détendu', 'Plutôt bien', 'Moyen', 'Tendu', 'Très crispé'), c: '--sky', t: '--w2', pal: 'neg' },
-  d: { title: 'Tâches importantes', ask: 'Te mettre à ce qui comptait aujourd’hui ?', labels: L5('Impossible', 'Dur', 'Moyen', 'Plutôt facile', 'Facile'), c: '--drv', t: '--w1', pal: 'pos' },
+  d: { title: 'Tâches importantes', ask: 'Ce qui comptait aujourd’hui, tu as pu l’accomplir ?', labels: L5('Très difficile', 'Difficile', 'Partiellement réalisé', 'Plutôt bien réalisé', 'Très bien réalisé'), c: '--drv', t: '--w1', pal: 'pos' },
   f: { title: 'Concentration', ask: 'Garder ta concentration aujourd’hui ?', labels: L5('Impossible', 'Dur', 'Moyen', 'Plutôt facile', 'Facile'), c: '--slp', t: '--w3', pal: 'pos' },
   g: { title: 'Agitation intérieure', ask: 'Ton agitation intérieure ?', labels: L5('Aucune', 'Légère', 'Moyenne', 'Forte', 'Très forte'), c: '--anx', t: '--w4', pal: 'neg' },
-  m: { title: 'Humeur', ask: 'Ton humeur aujourd’hui ?', labels: L5('Très basse', 'Basse', 'Stable', 'Haute', 'Très haute'), c: '--slp', t: '--w3', pal: 'mid' },
+  m: { title: 'Humeur', ask: 'Ton humeur aujourd’hui ?', labels: L5('Très basse', 'Basse', 'Équilibrée', 'Haute', 'Très haute'), c: '--slp', t: '--w3', pal: 'mid' },
   p: { title: 'Envie', ask: 'Ton envie de faire des choses ?', labels: L5('Aucune', 'Peu', 'Moyenne', 'Plutôt oui', 'Beaucoup'), c: '--drv', t: '--w1', pal: 'pos' },
   e: { title: 'Énergie', ask: 'Ton niveau d’énergie ?', labels: L5('Épuisement', 'Bas', 'Normal', 'Haut', 'Débordant'), c: '--sky', t: '--w2', pal: 'mid' },
   v: { title: 'Rythme des pensées', ask: 'Tes pensées allaient…', labels: L5('Très lentement', 'Lentement', 'Normalement', 'Vite', 'Très vite'), c: '--pink', t: '--w5', pal: 'mid' },
@@ -27,7 +27,7 @@ Object.assign(IND, {
   c: { title: 'Niveau d’activité', ask: 'Ton niveau d’activité et de projets ?', labels: L5('Très ralenti', 'Ralenti', 'Habituel', 'Très actif', 'Débordant'), c: '--sky', t: '--w2', pal: 'mid' },
   h: { title: 'Vie sociale', ask: 'Ta vie sociale aujourd’hui ?', labels: L5('Isolement', 'Retrait', 'Habituelle', 'Très sociable', 'Besoin excessif'), c: '--pink', t: '--w5', pal: 'mid' },
   l: { title: 'Relations', ask: 'Tes relations avec les autres ?', labels: L5('Très sereines', 'Sereines', 'Moyennes', 'Tendues', 'Conflictuelles'), c: '--anx', t: '--w4', pal: 'neg' },
-  z: { title: 'Estime de soi', ask: 'Comment tu te vois aujourd’hui ?', labels: L5('Très bas', 'Bas', 'Stable', 'Haut', 'Excessif'), c: '--slp', t: '--w3', pal: 'mid' },
+  z: { title: 'Estime de soi', ask: 'Comment tu te vois aujourd’hui ?', labels: L5('Très bas', 'Bas', 'Correcte', 'Haut', 'Excessif'), c: '--slp', t: '--w3', pal: 'mid' },
   y: { title: 'Appétit', ask: 'Ton appétit aujourd’hui ?', labels: L5('Très diminué', 'Diminué', 'Habituel', 'Augmenté', 'Très augmenté'), c: '--drv', t: '--w1', pal: 'mid' },
   k: { title: 'Consommations', ask: 'Alcool, substances, excitants ?', labels: L5('Aucune', 'Très peu', 'Modérées', 'Importantes', 'Excessives'), c: '--sky', t: '--w2', pal: 'neg' }
 });
@@ -44,16 +44,32 @@ const THEMES = [
 const PAL = {
   neg: ['--w1', '--w2', '--w3', '--w4', '--w5'], pos: ['--w5', '--w4', '--w3', '--w2', '--w1'], mid: ['--sky', '--w2', '--w1', '--w4', '--w5']
 };
-const fmtAvg = (k, v) => k === 's' ? num(v) + ' h' : IND[k].labels[Math.max(1, Math.min(5, Math.round(v))) - 1];
+/* Niveau en phrase explicite et peu jugeante : « Anxiété modérée » plutôt que « Plutôt moyen ». [bas, milieu, haut] */
+const LV = {
+  a: ['Anxiété faible', 'Anxiété modérée', 'Anxiété élevée'], r: ['Pensées en boucle rares', 'Pensées en boucle modérées', 'Pensées en boucle fréquentes'],
+  t: ['Tensions du corps faibles', 'Tensions du corps modérées', 'Tensions du corps élevées'], d: ['Tâches importantes difficiles', 'Tâches importantes partiellement réalisées', 'Tâches importantes bien réalisées'],
+  f: ['Concentration difficile', 'Concentration moyenne', 'Concentration facile'], g: ['Agitation intérieure faible', 'Agitation intérieure modérée', 'Agitation intérieure élevée'],
+  m: ['Humeur plutôt basse', 'Humeur équilibrée', 'Humeur plutôt haute'], p: ['Envie faible', 'Envie modérée', 'Envie élevée'],
+  e: ['Énergie basse', 'Énergie normale', 'Énergie haute'], v: ['Pensées plutôt lentes', 'Pensées à rythme normal', 'Pensées plutôt rapides'],
+  i: ['Irritabilité faible', 'Irritabilité modérée', 'Irritabilité élevée'], o: ['Moral bas', 'Moral moyen', 'Moral bon'],
+  x: ['Idées sombres absentes ou furtives', 'Idées sombres présentes', 'Idées sombres fréquentes'], u: ['Impulsivité faible', 'Impulsivité modérée', 'Impulsivité élevée'],
+  c: ['Activité ralentie', 'Activité habituelle', 'Activité intense'], h: ['Vie sociale en retrait', 'Vie sociale habituelle', 'Vie sociale très active'],
+  z: ['Estime de soi basse', 'Estime de soi correcte', 'Estime de soi haute'], y: ['Appétit diminué', 'Appétit habituel', 'Appétit augmenté'],
+  l: ['Relations plutôt sereines', 'Relations moyennes', 'Relations plutôt tendues'], k: ['Consommations faibles', 'Consommations modérées', 'Consommations élevées']
+};
+const fmtAvg = (k, v) => k === 's' ? num(v) + ' h de sommeil' : LV[k][v < 2.5 ? 0 : v <= 3.5 ? 1 : 2];
+/* Un seul mot de l'échelle (réponse exacte), pour « Plus bas – plus haut ». */
+const fmtHead = (k, v) => { const t = fmtAvg(k, v), ti = IND[k].title; return k !== 's' && t.toLowerCase().startsWith(ti.toLowerCase() + ' ') ? t.charAt(ti.length + 1).toUpperCase() + t.slice(ti.length + 2) : t; };
+const fmtWord = (k, v) => k === 's' ? num(v) + ' h' : IND[k].labels[Math.max(1, Math.min(5, Math.round(v))) - 1];
 const DEFAULT_IND = ['a', 's', 'd'];
 const myInd = () => CAT_ORDER.filter(k => (state.profile ? state.profile.ind : DEFAULT_IND).includes(k));
 
 /* ---------- Données ---------- */
 const DEF_REM = () => ({ noon: { on: false, t: '12:30' }, eve: { on: false, t: '20:00' }, last: {} });
 let state = load();
-function blank() { return { entries: {}, tags: [], profile: null, reminders: DEF_REM(), priv: {}, lock: null }; }
+function blank() { return { entries: {}, tags: [], profile: null, reminders: DEF_REM(), priv: {}, lock: null, bilans: {} }; }
 function load() {
-  try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && o.entries) return { entries: o.entries, tags: o.tags || [], profile: o.profile || (Object.keys(o.entries).length ? { ind: DEFAULT_IND } : null), reminders: Object.assign(DEF_REM(), o.reminders || {}), priv: o.priv || {}, lock: o.lock || null }; } catch (e) {}
+  try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && o.entries) return { entries: o.entries, tags: o.tags || [], profile: o.profile || (Object.keys(o.entries).length ? { ind: DEFAULT_IND } : null), reminders: Object.assign(DEF_REM(), o.reminders || {}), priv: o.priv || {}, lock: o.lock || null, bilans: o.bilans || {} }; } catch (e) {}
   return blank();
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); return true; } catch (e) { return false; } }
@@ -378,6 +394,26 @@ const mean = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
 /* Axe horizontal : deux créneaux par jour (matin puis soir). Créneau 2i = matin du jour i, 2i+1 = soir. */
 const CH = { W: 600, L: 34, R: 10 };
 /* Médiane glissante 7 jours par créneau (matin puis soir) : le trait passe ainsi par les deux points de chaque jour */
+/* Bilan en dimensions : niveau habituel (médiane), variations (écart interquartile), évolution (7 derniers jours vs 7 précédents),
+   part de jours difficiles / favorables. Une amélioration n'est pas forcément une baisse de tous les symptômes : « bien » dépend de l'indicateur. */
+const quant = (a, q) => { const b = [...a].sort((x, y) => x - y), p = (b.length - 1) * q, f = Math.floor(p); return b[f] + (b[Math.min(f + 1, b.length - 1)] - b[f]) * (p - f); };
+function bilan(k, pts) {
+  const days = pts.filter(p => p.v != null);
+  if (days.length < 3) return null;
+  const vals = days.map(p => p.v), iqr = quant(vals, .75) - quant(vals, .25);
+  const varia = days.length < 5 ? null : iqr < 1 ? 'faibles' : iqr < 2 ? 'modérées' : 'importantes';
+  const s14 = series(k, 14), rec = allPts(s14.slice(7)), bef = allPts(s14.slice(0, 7));
+  const dv = rec.length >= 3 && bef.length >= 3 ? median(rec) - median(bef) : null, thr = k === 's' ? 0.75 : 0.5;
+  const evo = dv == null ? null : Math.abs(dv) < thr ? 'stable' : dv > 0 ? 'en hausse' : 'en baisse';
+  const pal = k === 's' ? 'pos' : IND[k].pal;
+  const good = evo == null || evo === 'stable' || pal === 'mid' ? null : (pal === 'neg') === (evo === 'en baisse');
+  const T = k === 's' ? { hard: v => v < 6, fav: v => v >= 7, hl: ['courte nuit', 'courtes nuits'], fl: ['bonne nuit', 'bonnes nuits'] }
+    : pal === 'neg' ? { hard: v => v >= 4, fav: v => v <= 2, hl: ['jour difficile', 'jours difficiles'], fl: ['jour plus serein', 'jours plus sereins'] }
+    : pal === 'pos' ? { hard: v => v <= 2, fav: v => v >= 4, hl: ['jour difficile', 'jours difficiles'], fl: ['jour favorable', 'jours favorables'] }
+    : { hard: v => v <= 2 || v >= 4, fav: null, hl: ['jour très haut ou très bas', 'jours très hauts ou très bas'], fl: null };
+  const nd = days.length, hn = days.filter(p => T.hard(p.v)).length, fn = T.fav ? days.filter(p => T.fav(p.v)).length : null;
+  return { varia, evo, good, nd, hn, fn, hl: T.hl, fl: T.fl, hp: Math.round(hn / nd * 100), fp: fn == null ? null : Math.round(fn / nd * 100) };
+}
 function slotMeans(pts) {
   const out = [];
   pts.forEach((p, i) => {
@@ -547,6 +583,62 @@ function corrSection() {
       <p class="hint" style="margin-top:8px">Plus la case est foncée, plus le lien est net. Touche une case pour la voir en détail. Case grise : pas assez de jours pour savoir.</p></article>`;
 }
 
+/* Message de synthèse en langage simple, sans jugement : un constat tiré des 4 dimensions du bilan. */
+const SUBJ = {
+  a: ['Ton anxiété', 'f'], r: ['Tes pensées en boucle', 'fp'], t: ['Les tensions de ton corps', 'fp'], d: ['La réalisation de tes tâches importantes', 'f'],
+  f: ['Ta concentration', 'f'], g: ['Ton agitation intérieure', 'f'], m: ['Ton humeur', 'f'], p: ['Ton envie de faire des choses', 'f'], e: ['Ton énergie', 'f'],
+  v: ['Le rythme de tes pensées', 'm'], i: ['Ton irritabilité', 'f'], s: ['La durée de ton sommeil', 'f'], o: ['Ton moral', 'm'], x: ['Tes idées sombres', 'fp'],
+  u: ['Ton impulsivité', 'f'], c: ['Ton niveau d’activité', 'm'], h: ['Ta vie sociale', 'f'], z: ['Ton estime de soi', 'f'], y: ['Ton appétit', 'm'],
+  l: ['Tes relations', 'fp'], k: ['Tes consommations', 'fp']
+};
+function bilanMsg(k, b) {
+  if (!b) return '';
+  const [S, g] = SUBJ[k], pl = g.length > 1, a = pl ? 'ont' : 'a', et = pl ? 'étaient' : 'était', low = S.charAt(0).toLowerCase() + S.slice(1);
+  const adj = w => w + (g === 'f' ? 'e' : g === 'fp' ? 'es' : g === 'mp' ? 's' : '');
+  const pal = k === 's' ? 'pos' : IND[k].pal;
+  if (b.evo && b.evo !== 'stable') return `${S} ${a} ${b.evo === 'en baisse' ? 'diminué' : 'augmenté'} ces derniers jours.`;
+  if (b.hn >= 3 && b.hp >= 30) return pal === 'neg' ? `Tu as connu plusieurs journées où ${low} ${et} ${adj('important')}.` : k === 's' ? 'Tu as eu plusieurs courtes nuits sur la période.' : pal === 'pos' ? 'Tu as connu plusieurs journées plus difficiles sur la période.' : 'Tu as connu plusieurs journées très hautes ou très basses sur la période.';
+  if (b.varia === 'importantes') return `${S} ${pl ? 'ont' : 'a'} été variable${pl ? 's' : ''} ${b.fn ? 'sur la période : des journées plus difficiles, d’autres plus sereines' : 'ces derniers jours'}.`;
+  return `${S} ${pl ? 'semblent' : 'semble'} relativement stable${pl ? 's' : ''}.`;
+}
+function bilanHtml(k, pts) {
+  const b = bilan(k, pts); if (!b) return '';
+  const n = (c, l) => c + ' ' + l[c > 1 ? 1 : 0];
+  const li = [b.varia ? `Variations d’un jour à l’autre : <b>${b.varia}</b>` : '', b.evo ? `Ces 7 derniers jours, par rapport aux 7 précédents : <b>${b.evo}</b>` : '', `<b>${b.hp} %</b> de ${b.hl[1]} (${n(b.hn, b.hl)} sur ${b.nd})`, b.fl ? `<b>${b.fp} %</b> de ${b.fl[1]} (${n(b.fn, b.fl)})` : ''].filter(Boolean);
+  return `<p class="bilan-msg">${esc(bilanMsg(k, b))}</p><ul class="bilan">${li.map(x => `<li>${x}</li>`).join('')}</ul>`;
+}
+
+/* Bilan de la semaine : progrès, difficultés, pistes à explorer, puis une petite question pour comprendre. */
+const WHY = ['Certaines situations', 'Mon sommeil ou ma fatigue', 'Mes relations avec les autres', 'Je ne sais pas encore', 'Autre chose'];
+const weekKey = () => { const t = todayIso(), d = fromIso(t); return addDays(t, -((d.getDay() + 6) % 7)); };
+let bilanWhy = null;
+function weeklyCard() {
+  const wk = weekKey(), saved = (state.bilans || {})[wk];
+  const prog = [], hard = [], explo = [];
+  myInd().forEach(k => {
+    const b = bilan(k, series(k, 7)), b14 = bilan(k, series(k, 14)); if (!b14) return;
+    const [S, g] = SUBJ[k], pl = g.length > 1;
+    if (b14.good === true) prog.push(`${S} ${pl ? 'ont' : 'a'} ${b14.evo === 'en baisse' ? 'diminué' : 'augmenté'}.`);
+    if (b && b.hn >= 2 && b.hp >= 30) hard.push(`${IND[k].title} : ${b.hn} ${b.hl[1]} sur ${b.nd}.`);
+    else if (b14.good === false) hard.push(`${S} ${pl ? 'ont' : 'a'} ${b14.evo === 'en baisse' ? 'diminué' : 'augmenté'}.`);
+    if (b14.varia === 'importantes') explo.push({ k, t: `${S} ${pl ? 'ont' : 'a'} été variable${pl ? 's' : ''}.` });
+  });
+  if (!prog.length && !hard.length && !explo.length && !saved) return '';
+  const ul = (t, a) => a.length ? `<p class="wk-h">${t}</p><ul class="wk">${a.map(x => `<li>${esc(x.t || x)}</li>`).join('')}</ul>` : '';
+  let q = '';
+  const focus = explo[0];
+  if (saved) {
+    q = `<p class="wk-h">Ton bilan</p><p>${saved.why.length ? esc(saved.why.join(', ')) + '.' : ''} ${saved.note ? '« ' + esc(saved.note) + ' »' : ''}</p><button type="button" class="chip" id="wk-edit">Modifier mon bilan</button>`;
+  } else if (focus) {
+    const cur = bilanWhy || [];
+    q = `<p class="wk-h">Qu’est-ce qui pourrait expliquer ces variations ?</p><div class="chips" id="wk-why">${WHY.map(w => `<button type="button" class="chip" aria-pressed="${cur.includes(w)}" data-w="${esc(w)}">${esc(w)}</button>`).join('')}</div>
+      <p class="wk-h">Ce que je retiens de cette semaine</p><textarea id="wk-note" aria-label="Ce que je retiens de cette semaine" style="min-height:70px"></textarea>
+      <button type="button" class="chip" id="wk-ok" style="margin-top:10px;font-weight:700">Valider mon bilan</button>`;
+  }
+  return `<article class="card wkcard"><h3 class="section-title">Mon bilan de la semaine</h3>${ul('Progrès', prog)}${ul('Difficultés', hard)}${ul('À explorer', explo)}${q}
+    <p class="hint">Observations personnelles, sans interprétation médicale. Aller mieux, ce n’est pas forcément ressentir moins : réussir à faire ce qui compte pour toi est un vrai progrès.</p></article>`;
+}
+
 function renderTrends() {
   const total = Object.keys(state.entries).length;
   let html = `<div class="range" role="group" aria-label="Période">${[7, 30, 90].map(n => `<button type="button" aria-pressed="${n === range}" data-r="${n}">${n} jours</button>`).join('')}</div>`;
@@ -554,19 +646,20 @@ function renderTrends() {
     html += `<article class="card"><p class="empty-note">Aucune donnée pour l’instant. Réponds aux questions de l’onglet Jour, les courbes apparaîtront ici.</p></article>`;
   } else {
     html += `<p class="hint">Points pleins : le matin. Cercles : le soir. Trait épais : tes réponses point à point. Ligne fine : ta tendance sur la dernière semaine, qui lisse les hauts et les bas d’une seule journée.</p>`;
-    html += insight() + monthCal() + garden();
+    html += insight() + weeklyCard() + monthCal() + garden();
     myInd().forEach(k => {
       const pts = series(k, range);
-      const cur = median(allPts(pts));
-      const prev = median(allPts(series(k, range * 2).slice(0, range)));
-      const delta = cur != null && prev != null ? cur - prev : null;
-      const dtxt = delta == null ? 'Pas de période précédente' : (Math.abs(delta) < 0.05 ? 'Stable' : (delta > 0 ? '▲ +' : '▼ −') + num(Math.abs(delta))) + (delta == null ? '' : ' par rapport à avant');
-      html += `<article class="card chart-card" data-k="${k}" style="${cs(k)}"><div class="c-head"><h3>${IND[k].title}</h3><div class="c-avg">${cur == null ? '–' : fmtAvg(k, cur)} <small>habituel</small></div></div><div class="delta">${dtxt}</div>
-        <div class="chart" data-k="${k}">${cur == null ? '<p class="empty-note">Pas encore de réponse sur cette période</p>' : chartSvg(k, pts)}</div></article>`;
+      const cur = median(allPts(pts)), last = [...pts].reverse().find(p => p.v != null);
+      const lastTxt = last ? (last.d === todayIso() ? 'aujourd’hui' : fmtShort(last.d)) : '';
+      html += `<article class="card chart-card" data-k="${k}" style="${cs(k)}"><div class="c-head"><h3>${IND[k].title}</h3><div class="c-avg">${last ? fmtHead(k, last.v) : '–'} <small>${esc(lastTxt)}</small></div></div><div class="delta">${cur == null ? 'Pas encore de réponse' : `Niveau habituel sur ${range} jours : <b>${esc(fmtAvg(k, cur))}</b>`}</div>
+        <div class="chart" data-k="${k}">${cur == null ? '<p class="empty-note">Pas encore de réponse sur cette période</p>' : chartSvg(k, pts)}</div>${bilanHtml(k, pts)}</article>`;
     });
   }
   if (total) html += corrSection();
   $('view-trends').innerHTML = html;
+  document.querySelectorAll('#wk-why .chip').forEach(b => b.onclick = () => { bilanWhy = bilanWhy || []; const w = b.dataset.w, i = bilanWhy.indexOf(w); i < 0 ? bilanWhy.push(w) : bilanWhy.splice(i, 1); b.setAttribute('aria-pressed', i < 0); });
+  const wkOk = $('wk-ok'); if (wkOk) wkOk.onclick = () => { state.bilans = state.bilans || {}; state.bilans[weekKey()] = { why: bilanWhy || [], note: ($('wk-note').value || '').trim().slice(0, 500) }; bilanWhy = null; save(); const y = window.scrollY; renderTrends(); window.scrollTo(0, y); };
+  const wkEd = $('wk-edit'); if (wkEd) wkEd.onclick = () => { const b = state.bilans[weekKey()]; bilanWhy = b ? [...b.why] : []; delete state.bilans[weekKey()]; save(); renderTrends(); };
   document.querySelectorAll('.corr-row, .mx-c[data-a]').forEach(b => b.onclick = () => { corrSel = [b.dataset.a, b.dataset.b]; const y = window.scrollY; renderTrends(); window.scrollTo(0, y); });
   document.querySelectorAll('.cal button[data-d]').forEach(b => b.onclick = () => { cur = b.dataset.d; location.hash = '#today'; });
   document.querySelectorAll('.range button[data-r]').forEach(b => b.onclick = () => { range = +b.dataset.r; renderTrends(); });
@@ -682,7 +775,7 @@ function reportHtml(n) {
     const pts = series(k, n), vs = allPts(pts);
     const prev = median(allPts(series(k, n * 2).slice(0, n))), cu = median(vs);
     const d = cu != null && prev != null ? cu - prev : null;
-    return { k, pts, cu, d, nb: vs.length, mn: vs.length ? Math.min(...vs) : null, mx: vs.length ? Math.max(...vs) : null };
+    return { k, pts, cu, d, b: bilan(k, pts), nb: vs.length, mn: vs.length ? Math.min(...vs) : null, mx: vs.length ? Math.max(...vs) : null };
   });
   const tagCount = {}; days.forEach(d => (state.entries[d].tags || []).forEach(g => tagCount[g] = (tagCount[g] || 0) + 1));
   const tags = Object.entries(tagCount).sort((a, b) => b[1] - a[1]).map(([g, c]) => `${esc(g)} (${c} j)`).join(', ');
@@ -690,8 +783,8 @@ function reportHtml(n) {
   return `<h1>Suivi du ${esc(fmtShort(from))} au ${esc(fmtShort(t))} (${n} jours)</h1>
     <p class="r-meta">Document généré le ${esc(new Date().toLocaleDateString('fr-FR', { dateStyle: 'long' }))} à partir des réponses saisies par la personne elle-même. ${days.length} jour${days.length > 1 ? 's' : ''} renseigné${days.length > 1 ? 's' : ''} sur ${n}.</p>
     <h2>Synthèse</h2>
-    <table><thead><tr><th>Suivi</th><th>Valeur habituelle</th><th>Plus bas – plus haut</th><th>Réponses</th><th>Évolution*</th></tr></thead><tbody>
-    ${rows.map(r => `<tr><td>${esc(IND[r.k].title)}</td><td>${f(r.k, r.cu)}</td><td>${r.mn == null ? '–' : fmtAvg(r.k, r.mn) + ' – ' + fmtAvg(r.k, r.mx)}</td><td>${r.nb}</td><td>${r.d == null ? '–' : Math.abs(r.d) < 0.05 ? 'stable' : (r.d > 0 ? '+' : '−') + num(Math.abs(r.d))}</td></tr>`).join('')}
+    <table><thead><tr><th>Suivi</th><th>Niveau habituel</th><th>Variations</th><th>Jours difficiles</th><th>Plus bas – plus haut</th><th>Réponses</th><th>Évolution*</th></tr></thead><tbody>
+    ${rows.map(r => `<tr><td>${esc(IND[r.k].title)}</td><td>${f(r.k, r.cu)}</td><td>${r.b ? (r.b.varia || '–') : '–'}</td><td>${r.b ? r.b.hp + ' %' : '–'}</td><td>${r.mn == null ? '–' : fmtWord(r.k, r.mn) + ' – ' + fmtWord(r.k, r.mx)}</td><td>${r.nb}</td><td>${r.d == null ? '–' : Math.abs(r.d) < 0.05 ? 'stable' : (r.d > 0 ? '+' : '−') + num(Math.abs(r.d))}</td></tr>`).join('')}
     </tbody></table>
     <p class="r-note">Échelles de 1 à 5 (sommeil en heures). *Écart avec les ${n} jours précédents. Courbes : points pleins = matin, cercles = soir, trait épais = réponses point à point, ligne fine = tendance sur la dernière semaine (matin et soir comptés séparément).</p>
     ${tags ? `<p><b>Repères les plus notés :</b> ${tags}.</p>` : ''}

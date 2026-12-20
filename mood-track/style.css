@@ -361,3 +361,9 @@ body.locked > *:not(#lockscreen) { display: none !important; }
 .lk-chip b { font-size: .82rem; font-weight: 600; }
 .lk-chip em { font-style: normal; font-size: .78rem; font-weight: 700; }
 .lk-chip em.up { color: #2f7d4f; } .lk-chip em.down { color: #c2410c; }
+.bilan { margin: 6px 0 0; padding: 0; list-style: none; font-size: .8rem; color: color-mix(in srgb, var(--ink) 70%, transparent); display: flex; flex-wrap: wrap; gap: 2px 14px; }
+.bilan b { color: var(--ink); font-weight: 700; }
+.bilan-msg { margin: 8px 0 0; font-weight: 700; font-size: .92rem; }
+.wk-h { margin: 12px 0 4px; font-weight: 700; font-size: .85rem; }
+.wk { margin: 0; padding-left: 18px; font-size: .9rem; line-height: 1.5; }
+.bilan { flex-direction: column; }
