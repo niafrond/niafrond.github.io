@@ -650,8 +650,7 @@ function renderTrends() {
     myInd().forEach(k => {
       const pts = series(k, range);
       const cur = median(allPts(pts)), last = [...pts].reverse().find(p => p.v != null);
-      const lastTxt = last ? (last.d === todayIso() ? 'aujourd’hui' : fmtShort(last.d)) : '';
-      html += `<article class="card chart-card" data-k="${k}" style="${cs(k)}"><div class="c-head"><h3>${IND[k].title}</h3><div class="c-avg">${last ? fmtHead(k, last.v) : '–'} <small>${esc(lastTxt)}</small></div></div><div class="delta">${cur == null ? 'Pas encore de réponse' : `Niveau habituel sur ${range} jours : <b>${esc(fmtAvg(k, cur))}</b>`}</div>
+      html += `<article class="card chart-card" data-k="${k}" style="${cs(k)}"><div class="c-head"><h3>${IND[k].title}</h3><div class="c-avg">${last ? fmtHead(k, last.v) : '–'}</div></div><div class="delta">${cur == null ? 'Pas encore de réponse' : `Niveau habituel sur ${range} jours : <b>${esc(fmtAvg(k, cur))}</b>`}</div>
         <div class="chart" data-k="${k}">${cur == null ? '<p class="empty-note">Pas encore de réponse sur cette période</p>' : chartSvg(k, pts)}</div>${bilanHtml(k, pts)}</article>`;
     });
   }
