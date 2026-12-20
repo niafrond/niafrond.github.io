@@ -364,3 +364,6 @@ body.locked > *:not(#lockscreen) { display: none !important; }
 .bilan { margin: 6px 0 0; padding: 0; list-style: none; font-size: .8rem; color: color-mix(in srgb, var(--ink) 70%, transparent); display: flex; flex-wrap: wrap; gap: 2px 14px; }
 .bilan b { color: var(--ink); font-weight: 700; }
 .bilan-msg { margin: 8px 0 0; font-weight: 700; font-size: .92rem; }
+.wk-h { margin: 12px 0 4px; font-weight: 700; font-size: .85rem; }
+.wk { margin: 0; padding-left: 18px; font-size: .9rem; line-height: 1.5; }
+.bilan { flex-direction: column; }
