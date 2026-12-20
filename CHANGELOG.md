@@ -1,3 +1,15 @@
+## [4.8.0](https://github.com/niafrond/niafrond.github.io/compare/v4.7.0...v4.8.0) (2026-12-20)
+
+### Features
+
+* **mood-track:** niveau en mots explicites et bilan de période en 4 dimensions ([36ba698](https://github.com/niafrond/niafrond.github.io/commit/36ba69848c2b13dcc79f498ddcb668e364c1aeff))
+* **mood-track:** nuance « plutôt » entre deux mots et libellés du milieu clarifiés ([fefe489](https://github.com/niafrond/niafrond.github.io/commit/fefe489df614874fedb716d2abc77f3f524c0556))
+* **mood-track:** valeur du jour, bilan descriptif et bilan réflexif de la semaine ([087f342](https://github.com/niafrond/niafrond.github.io/commit/087f342573cf9f037c71d7cacb1ade643b56ce7d))
+
+### Bug Fixes
+
+* **mood-track:** éviter « plutôt » devant les libellés qui ne s'y prêtent pas ([3e6c31d](https://github.com/niafrond/niafrond.github.io/commit/3e6c31d41c9d30b8af7ca75de38ab20ca6c8dfc2))
+
 ## [4.7.0](https://github.com/niafrond/niafrond.github.io/compare/v4.6.0...v4.7.0) (2026-12-20)
 
 ### Features
