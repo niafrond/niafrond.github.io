@@ -1,3 +1,9 @@
+## [4.7.0](https://github.com/niafrond/niafrond.github.io/compare/v4.6.0...v4.7.0) (2026-12-20)
+
+### Features
+
+* **mood-track:** afficher la valeur habituelle en mots de l'échelle ([2aa0a37](https://github.com/niafrond/niafrond.github.io/commit/2aa0a370088ea6c7629e893f9730f12cbf1cced6))
+
 ## [4.6.0](https://github.com/niafrond/niafrond.github.io/compare/v4.5.0...v4.6.0) (2026-12-19)
 
 ### Features
