@@ -29,10 +29,14 @@ Object.assign(IND, {
   l: { title: 'Relations', ask: 'Tes relations avec les autres ?', labels: L5('Très sereines', 'Sereines', 'Moyennes', 'Tendues', 'Conflictuelles'), c: '--anx', t: '--w4', pal: 'neg' },
   z: { title: 'Estime de soi', ask: 'Comment tu te vois aujourd’hui ?', labels: L5('Très bas', 'Bas', 'Correcte', 'Haut', 'Excessif'), c: '--slp', t: '--w3', pal: 'mid' },
   y: { title: 'Appétit', ask: 'Ton appétit aujourd’hui ?', labels: L5('Très diminué', 'Diminué', 'Habituel', 'Augmenté', 'Très augmenté'), c: '--drv', t: '--w1', pal: 'mid' },
+  T: { title: 'Tristesse', ask: 'À quel point es-tu triste aujourd’hui ?', labels: L5('Pas du tout', 'Un peu', 'Moyennement', 'Beaucoup', 'Énormément'), c: '--slp', t: '--w3', pal: 'neg' },
+  j: { title: 'Plaisir', ask: 'As-tu ressenti du plaisir aujourd’hui ?', labels: L5('Aucun', 'Très peu', 'Un peu', 'Assez', 'Beaucoup'), c: '--drv', t: '--w1', pal: 'pos' },
+  w: { title: 'Charge mentale', ask: 'À quel point as-tu eu l’esprit surchargé ?', labels: L5('Pas du tout', 'Un peu', 'Moyennement', 'Beaucoup', 'Saturé'), c: '--pink', t: '--w5', pal: 'neg' },
+  b: { title: 'Déclencheur', ask: 'Quelque chose a-t-il provoqué ou aggravé ton mal-être ?', labels: L5('Non, rien', 'Peu probable', 'Peut-être', 'Probablement', 'Oui, clairement'), c: '--anx', t: '--w4', pal: 'neg' },
   k: { title: 'Consommations', ask: 'Alcool, substances, excitants ?', labels: L5('Aucune', 'Très peu', 'Modérées', 'Importantes', 'Excessives'), c: '--sky', t: '--w2', pal: 'neg' }
 });
 const CORE = ['a', 'r', 't', 'd', 'f', 'g', 'm', 'p', 'e', 'v', 'i', 's'];
-const EXTRA = ['o', 'x', 'u', 'c', 'h', 'z', 'y', 'l', 'k'];
+const EXTRA = ['o', 'x', 'u', 'c', 'h', 'z', 'y', 'l', 'k', 'T', 'j', 'w', 'b'];
 const CAT_ORDER = ['a', 'r', 't', 'd', 'f', 'g', 'm', 'p', 'e', 'v', 'i', ...EXTRA, 's'];
 const THEMES = [
   { id: 'anx', title: 'Mon anxiété', desc: 'Inquiétudes, pensées qui tournent, tensions dans le corps', ind: ['a', 'r', 't', 's'], t: '--w4' },
@@ -55,6 +59,8 @@ const LV = {
   x: ['Idées sombres absentes ou furtives', 'Idées sombres présentes', 'Idées sombres fréquentes'], u: ['Impulsivité faible', 'Impulsivité modérée', 'Impulsivité élevée'],
   c: ['Activité ralentie', 'Activité habituelle', 'Activité intense'], h: ['Vie sociale en retrait', 'Vie sociale habituelle', 'Vie sociale très active'],
   z: ['Estime de soi basse', 'Estime de soi correcte', 'Estime de soi haute'], y: ['Appétit diminué', 'Appétit habituel', 'Appétit augmenté'],
+  T: ['Tristesse faible', 'Tristesse modérée', 'Tristesse élevée'], j: ['Plaisir faible', 'Plaisir modéré', 'Plaisir élevé'],
+  w: ['Charge mentale faible', 'Charge mentale modérée', 'Charge mentale élevée'], b: ['Déclencheur absent', 'Déclencheur possible', 'Déclencheur identifié'],
   l: ['Relations plutôt sereines', 'Relations moyennes', 'Relations plutôt tendues'], k: ['Consommations faibles', 'Consommations modérées', 'Consommations élevées']
 };
 const fmtAvg = (k, v) => k === 's' ? num(v) + ' h de sommeil' : LV[k][v < 2.5 ? 0 : v <= 3.5 ? 1 : 2];
@@ -589,6 +595,7 @@ const SUBJ = {
   f: ['Ta concentration', 'f'], g: ['Ton agitation intérieure', 'f'], m: ['Ton humeur', 'f'], p: ['Ton envie de faire des choses', 'f'], e: ['Ton énergie', 'f'],
   v: ['Le rythme de tes pensées', 'm'], i: ['Ton irritabilité', 'f'], s: ['La durée de ton sommeil', 'f'], o: ['Ton moral', 'm'], x: ['Tes idées sombres', 'fp'],
   u: ['Ton impulsivité', 'f'], c: ['Ton niveau d’activité', 'm'], h: ['Ta vie sociale', 'f'], z: ['Ton estime de soi', 'f'], y: ['Ton appétit', 'm'],
+  T: ['Ta tristesse', 'f'], j: ['Ton plaisir', 'm'], w: ['Ta charge mentale', 'f'], b: ['La présence de déclencheurs', 'f'],
   l: ['Tes relations', 'fp'], k: ['Tes consommations', 'fp']
 };
 function bilanMsg(k, b) {
