@@ -1,3 +1,9 @@
+## [4.10.1](https://github.com/niafrond/niafrond.github.io/compare/v4.10.0...v4.10.1) (2026-12-21)
+
+### Bug Fixes
+
+* **mood-track:** incrémenter le cache du service worker pour livrer les relevés ([2a4dd41](https://github.com/niafrond/niafrond.github.io/commit/2a4dd4158401b9eecf86b00974ea6fd59b68e5dc))
+
 ## [4.10.0](https://github.com/niafrond/niafrond.github.io/compare/v4.9.0...v4.10.0) (2026-12-21)
 
 ### Features
