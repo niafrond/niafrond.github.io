@@ -1,3 +1,15 @@
+## [4.10.0](https://github.com/niafrond/niafrond.github.io/compare/v4.9.0...v4.10.0) (2026-12-21)
+
+### Features
+
+* **mood-track:** afficher les relevés dans le journal et le PDF psy ([fc3dde7](https://github.com/niafrond/niafrond.github.io/commit/fc3dde7f09677ad6528570a3321010b1f0add1f2))
+* **mood-track:** afficher les relevés intermédiaires sur les courbes ([c93bd85](https://github.com/niafrond/niafrond.github.io/commit/c93bd854d4d7dda82b86422398767baa8e89927a))
+* **mood-track:** historiser les relevés de la journée et remplacer le point du soir ([bbe3830](https://github.com/niafrond/niafrond.github.io/commit/bbe3830e6b6cddf6bd9a4cbcbdb8efd4ba5749b6))
+
+### Bug Fixes
+
+* **mood-track:** proposer un nouveau relevé après 1 h par défaut ([31e48f5](https://github.com/niafrond/niafrond.github.io/commit/31e48f5fca6e5ea9ac61b69d7d69f3df323796f2))
+
 ## [4.9.0](https://github.com/niafrond/niafrond.github.io/compare/v4.8.1...v4.9.0) (2026-12-20)
 
 ### Features
