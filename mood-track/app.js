@@ -364,7 +364,10 @@ function renderToday() {
   const e = getEntry(cur) || {};
   const isToday = cur === todayIso();
   const allTags = [...DEFAULT_TAGS, ...state.tags];
-  const inds = myInd();
+  const rs0 = relevesOf(e), last0 = rs0[rs0.length - 1];
+  /* seconde saisie du jour : le dernier relevé est assez ancien pour qu'une modification en crée un nouveau (la nuit n'a plus de sens) */
+  const second = isToday && !!last0 && (last0.t == null || Date.now() - last0.t >= gapH() * 36e5);
+  const inds = myInd().filter(k => !(second && k === 's'));
   const done = inds.filter(k => e[k] != null).length;
   const la = lastVal(e, 'a'), lm = lastVal(e, 'm');
   const wl = la != null ? la : lm != null ? [0, 5, 4, 2, 1, 1][lm] : null;
