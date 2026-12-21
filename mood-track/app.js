@@ -79,9 +79,9 @@ const myInd = () => CAT_ORDER.filter(k => (state.profile ? state.profile.ind : D
 /* ---------- Données ---------- */
 const DEF_REM = () => ({ noon: { on: false, t: '12:30' }, eve: { on: false, t: '20:00' }, last: {} });
 let state = load();
-function blank() { return { entries: {}, tags: [], profile: null, reminders: DEF_REM(), priv: {}, lock: null, bilans: {} }; }
+function blank() { return { entries: {}, tags: [], profile: null, reminders: DEF_REM(), priv: {}, lock: null, bilans: {}, gap: 1 }; }
 function load() {
-  try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && o.entries) return { entries: o.entries, tags: o.tags || [], profile: migrateInd(o.profile) || (Object.keys(o.entries).length ? { ind: DEFAULT_IND } : null), reminders: Object.assign(DEF_REM(), o.reminders || {}), priv: o.priv || {}, lock: o.lock || null, bilans: o.bilans || {} }; } catch (e) {}
+  try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && o.entries) return { entries: o.entries, tags: o.tags || [], profile: migrateInd(o.profile) || (Object.keys(o.entries).length ? { ind: DEFAULT_IND } : null), reminders: Object.assign(DEF_REM(), o.reminders || {}), priv: o.priv || {}, lock: o.lock || null, bilans: o.bilans || {}, gap: o.gap || 1 }; } catch (e) {}
   return blank();
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); return true; } catch (e) { return false; } }
@@ -103,6 +103,7 @@ const ans = (e, k) => !!e && (e[k] != null || evOf(e, k) != null);
 const lastVal = (e, k) => evOf(e, k) ?? ((e && e[k]) ?? null);
 function raw(e, k) {
   if (!e) return null;
+  if (e.rl && k !== 's') { const vs = e.rl.map(x => x.r[k]).filter(v => v != null); return vs.length ? vs.reduce((a, b) => a + b, 0) / vs.length : null; }
   const a = e[k] == null ? null : e[k], b = evOf(e, k);
   return a != null && b != null ? (a + b) / 2 : a != null ? a : b;
 }
@@ -117,6 +118,58 @@ const lblEntry = (e, k) => {
   return m && v ? (m === v ? m : `${m} → ${v}`) : v ? `Soir : ${v}` : m || '';
 };
 function getEntry(day) { return state.entries[day]; }
+
+/* ---------- Relevés de la journée ----------
+   e.rl = [{ t: horodatage (null pour un ancien matin/soir), r: { indicateur: 1-5 }, l: libellé d'un ancien relevé }].
+   Chaque relevé garde l'état de la journée à un moment donné ; e[k] (premier relevé) et e.ev[k] (dernier, s'il y en a plusieurs)
+   en sont dérivés pour les courbes, le calendrier, le journal et le PDF. Sommeil (s, q) : une réponse par jour, hors relevés. */
+const gapH = () => state.gap || 1;
+const hhmm = t => { const d = new Date(t); return `${d.getHours()} h ${pad(d.getMinutes())}`; };
+function relevesOf(e) {
+  if (e && e.rl) return e.rl;
+  const h = [], m = {}, v = {};
+  ALL_KEYS.forEach(k => { if (k === 's' || k === 'q') return; if (e && e[k] != null) m[k] = e[k]; if (e && e.ev && e.ev[k] != null) v[k] = e.ev[k]; });
+  if (Object.keys(m).length) h.push({ t: null, r: m, l: 'Matin' });
+  if (Object.keys(v).length) h.push({ t: null, r: v, l: 'Soir' });
+  return h;
+}
+function syncEntry(e) {
+  const ev = {};
+  ALL_KEYS.forEach(k => {
+    if (k === 's' || k === 'q') return;
+    const vs = e.rl.filter(x => x.r[k] != null);
+    if (vs.length) e[k] = vs[0].r[k]; else delete e[k];
+    if (vs.length > 1) ev[k] = vs[vs.length - 1].r[k];
+  });
+  if (e.ev && e.ev.n) ev.n = e.ev.n;
+  if (Object.keys(ev).length) e.ev = ev; else delete e.ev;
+}
+/* Modifie une réponse dans le dernier relevé (ou dans un nouveau relevé si add) */
+function setRel(day, k, v, add) {
+  const h = relevesOf(state.entries[day] || {}).map(x => ({ ...x, r: { ...x.r } }));
+  let c = h[h.length - 1];
+  if (add || !c) { c = { t: Date.now(), r: {} }; h.push(c); }
+  if (v == null) delete c.r[k]; else c.r[k] = v;
+  patch(day, { rl: h.filter(x => Object.keys(x.r).length) });
+}
+/* Relevés de la journée à afficher (journal, PDF) : seulement s'il y en a au moins deux */
+function relsFor(e, ks) {
+  const rs = relevesOf(e).filter(x => ks.some(k => x.r[k] != null));
+  return rs.length < 2 ? null : rs.map(x => ({ t: x.t != null ? hhmm(x.t) : (x.l || 'Relevé'), r: x.r }));
+}
+function askRel(k, v, last) {
+  const old = IND[k].labels[last.r[k] - 1], now = IND[k].labels[v - 1], hrs = Math.max(1, Math.round((Date.now() - last.t) / 36e5));
+  const el = document.createElement('div'); el.className = 'sheet-bg'; el.setAttribute('role', 'dialog');
+  el.innerHTML = `<div class="sheet"><h3>Ça a changé depuis tout à l’heure ?</h3><p>Tu avais répondu « ${esc(old)} » à ${hhmm(last.t)} (il y a ${hrs} h). Tu choisis « ${esc(now)} » : on garde l’ancien relevé ou on le remplace ?</p>
+    <button class="btn main" id="rel-add">Ajouter un nouveau relevé (garde l’historique)</button><button class="btn" id="rel-over">Écraser ma réponse de ${hhmm(last.t)}</button><button class="linkbtn" id="rel-no">Annuler</button></div>`;
+  document.body.appendChild(el);
+  const close = () => el.remove();
+  $('rel-add').onclick = () => { close(); setRel(cur, k, v, true); renderToday(); flash(); };
+  $('rel-over').onclick = () => { close(); setRel(cur, k, v, false); renderToday(); flash(); };
+  $('rel-no').onclick = close; el.onclick = ev => { if (ev.target === el) close(); };
+  $('rel-add').focus();
+}
+
 function patch(day, change) {
   if (change.ev) {
     const ev = Object.assign({}, (state.entries[day] || {}).ev, change.ev);
@@ -124,7 +177,8 @@ function patch(day, change) {
     change = Object.assign({}, change, { ev: Object.keys(ev).length ? ev : undefined });
   }
   const e = Object.assign({}, state.entries[day] || {}, change, { ts: Date.now() });
-  const empty = !ALL_KEYS.some(k => e[k] != null) && e.q == null && !(e.ev && Object.keys(e.ev).length) && !(e.tags && e.tags.length) && !(e.note && e.note.trim());
+  if (e.rl) syncEntry(e);
+  const empty = !ALL_KEYS.some(k => e[k] != null) && e.q == null && !(e.ev && Object.keys(e.ev).length) && !(e.rl && e.rl.length) && !(e.tags && e.tags.length) && !(e.note && e.note.trim());
   if (empty) delete state.entries[day]; else state.entries[day] = e;
   save();
 }
@@ -266,7 +320,6 @@ function opts(k, sel, key) {
 const CARE = `<article class="card care" role="note"><h3>Merci de l’avoir noté</h3><p>Si tu as envie de disparaître ou de te faire du mal, tu n’es pas seul·e. Appelle le <a href="tel:3114">3114</a> (gratuit, 24 h/24, 7 j/7). En cas de danger immédiat : <a href="tel:15">15</a> ou <a href="tel:112">112</a>. Parles-en aussi à ton psy dès que possible.</p></article>`;
 const cs = k => `--c:var(${IND[k].c});--t:var(${IND[k].t})`;
 const PROMPTS = ['Qu’est-ce qui t’a fait sourire aujourd’hui ?', 'Qu’est-ce qui t’a pesé aujourd’hui ?', 'De quoi aurais-tu besoin en ce moment ?', 'Une petite victoire à noter ?', 'Qu’est-ce qui t’a aidé à tenir ?'];
-let evOpen = null;
 let pi = Math.floor(Date.now() / 864e5) % PROMPTS.length;
 
 function weather(a) {
@@ -307,14 +360,19 @@ function breathe() {
   $('bstop').onclick = stop; $('bstop').focus();
 }
 
-function eveningCard(e, inds) {
-  const ks = inds.filter(k => k !== 's');
-  const any = ks.some(k => evOf(e, k) != null) || !!(e.ev && e.ev.n), open = any || evOpen === cur;
-  if (!ks.length) return '';
-  if (!open) return `<article class="card" id="evcard"><h3 class="section-title">Point du soir (facultatif)</h3><p class="hint" style="margin-bottom:10px">Ton humeur a changé depuis ce matin ? Ajoute ton ressenti de fin de journée, sans effacer celui du matin.</p><button class="btn" id="evopen">Ajouter un point du soir</button></article>`;
-  return `<article class="card" id="evcard"><h3 class="section-title">Point du soir (facultatif)</h3><p class="hint" style="margin-bottom:12px">Réponds seulement à ce qui a changé depuis ce matin.</p>
-    ${ks.map(k => `<div class="ev-q" style="${cs(k)}"><p class="ask">${IND[k].ask}</p>${e[k] != null ? `<p class="ev-prev">Ce matin : ${esc(IND[k].labels[e[k] - 1])}</p>` : ''}${opts(k, evOf(e, k) == null ? -1 : evOf(e, k) - 1, 'ev.' + k)}</div>${k === 'x' && evOf(e, 'x') >= 3 ? CARE : ''}`).join('')}
-    <input type="text" id="evnote" class="ev-input" maxlength="200" aria-label="Ce qui a changé" placeholder="Qu’est-ce qui a changé ? (un événement, une nouvelle…)" value="${esc((e.ev && e.ev.n) || '')}"></article>`;
+function dayCard(e, inds) {
+  const ks = inds.filter(k => k !== 's' && k !== 'q'), all = relevesOf(e), h = all.filter(x => Object.keys(x.r).some(k => ks.includes(k)) || x.t != null);
+  const isToday = cur === todayIso();
+  const row = x => { const i = all.indexOf(x), ch = ks.filter(k => x.r[k] != null);
+    return `<li class="rel"><div class="rel-t">${x.t != null ? hhmm(x.t) : esc(x.l || 'Relevé')}</div><div class="rel-body">${ch.length ? ch.map(k => `<span class="rel-chip" style="${cs(k)}"><b>${esc(IND[k].title)}</b> ${esc(IND[k].labels[x.r[k] - 1])}</span>`).join('') : '<span class="hint">Pas encore de réponse</span>'}</div><button type="button" class="rel-del" data-del="${i}" aria-label="Supprimer ce relevé">×</button></li>`; };
+  const moves = ks.map(k => { const vs = h.filter(x => x.r[k] != null).map(x => x.r[k]); if (new Set(vs).size < 2) return '';
+    return `<li style="${cs(k)}"><b>${esc(IND[k].title)}</b> : ${vs.map(v => esc(IND[k].labels[v - 1])).filter((l, i, a) => i === 0 || l !== a[i - 1]).join(' → ')}</li>`; }).filter(Boolean);
+  if (!h.length && !isToday) return '';
+  return `<article class="card" id="daycard"><h3 class="section-title">Ma journée</h3>
+    <p class="hint" style="margin-bottom:10px">Chaque fois que tu reviens plus de ${gapH()} h après et que ta réponse change, tu peux écraser ou ajouter un relevé.</p>
+    ${h.length ? `<ul class="rels">${h.map(row).join('')}</ul>` : '<p class="hint">Aucun relevé pour l’instant.</p>'}
+    ${moves.length ? `<h4 class="wk-h">Ce qui a bougé</h4><ul class="moves">${moves.join('')}</ul>` : ''}
+    ${isToday && h.length ? '<button class="btn" id="relnew" style="margin-top:12px">Ajouter un relevé maintenant</button>' : ''}</article>`;
 }
 function renderToday() {
   const e = getEntry(cur) || {};
@@ -338,8 +396,8 @@ function renderToday() {
       <button class="icon-btn" id="next" aria-label="Jour suivant" ${isToday ? 'disabled' : ''}><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
     </div>
     ${inds.map(k => k === 's' ? `<article class="card metric" data-k="s" style="${cs('s')}"><p class="ask">${IND.s.ask}</p>${opts('s', e.s == null ? -1 : e.s, 's')}
-      <p class="ask sub">${IND.q.ask}</p>${opts('q', e.q == null ? -1 : e.q, 'q')}</article>` : `<article class="card metric" data-k="${k}" style="${cs(k)}"><p class="ask">${IND[k].ask}</p>${opts(k, e[k] == null ? -1 : e[k] - 1, k)}</article>${k === 'x' && e.x >= 3 ? CARE : ''}`).join('')}
-    ${eveningCard(e, inds)}
+      <p class="ask sub">${IND.q.ask}</p>${opts('q', e.q == null ? -1 : e.q, 'q')}</article>` : `<article class="card metric" data-k="${k}" style="${cs(k)}"><p class="ask">${IND[k].ask}</p>${opts(k, lastVal(e, k) == null ? -1 : lastVal(e, k) - 1, k)}</article>${k === 'x' && lastVal(e, 'x') >= 3 ? CARE : ''}`).join('')}
+    ${dayCard(e, inds)}
     <article class="card"><h3 class="section-title">Repères du jour (facultatif)</h3>
       <div class="chips" id="chips">${allTags.map(t => `<button type="button" class="chip" aria-pressed="${(e.tags || []).includes(t)}" data-tag="${esc(t)}">${esc(t)}</button>`).join('')}<button type="button" class="chip add" id="addtag">+ Ajouter</button></div></article>
     <article class="card"><h3 class="section-title">Journal (facultatif)</h3>
@@ -353,9 +411,11 @@ function renderToday() {
 
   document.querySelectorAll('.opt').forEach(b => b.onclick = () => {
     const key = b.dataset.key, i = +b.dataset.i, c = getEntry(cur) || {};
-    if (key.startsWith('ev.')) { const kk = key.slice(3); patch(cur, { ev: { [kk]: evOf(c, kk) === i + 1 ? null : i + 1 } }); renderToday(); flash(); return; }
-    const stored = (key === 's' || key === 'q') ? i : i + 1;
-    patch(cur, { [key]: c[key] === stored ? null : stored });
+    if (key === 's' || key === 'q') { patch(cur, { [key]: c[key] === i ? null : i }); renderToday(); flash(); return; }
+    const v = i + 1, rs = relevesOf(c), last = rs[rs.length - 1], cv = last ? last.r[key] : null;
+    if (cv === v) setRel(cur, key, null);
+    else if (cv != null && last.t != null && cur === todayIso() && Date.now() - last.t >= gapH() * 36e5) { askRel(key, v, last); return; }
+    else setRel(cur, key, v);
     renderToday(); flash();
   });
   document.querySelectorAll('.chip[data-tag]').forEach(b => b.onclick = () => {
@@ -374,8 +434,8 @@ function renderToday() {
     inp.onkeydown = ev => { if (ev.key === 'Enter') ok(); if (ev.key === 'Escape') renderToday(); };
     inp.onblur = ok;
   };
-  if ($('evopen')) $('evopen').onclick = () => { evOpen = cur; renderToday(); };
-  if ($('evnote')) { let et; $('evnote').oninput = ev => { clearTimeout(et); et = setTimeout(() => { patch(cur, { ev: { n: ev.target.value.trim() || null } }); flash(); }, 500); }; }
+  if ($('relnew')) $('relnew').onclick = () => { const h = relevesOf(getEntry(cur) || {}).map(x => ({ ...x, r: { ...x.r } })); h.push({ t: Date.now(), r: {} }); patch(cur, { rl: h }); renderToday(); };
+  document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const h = relevesOf(getEntry(cur) || {}).map(x => ({ ...x, r: { ...x.r } })); h.splice(+b.dataset.del, 1); patch(cur, { rl: h, ev: undefined }); renderToday(); flash(); });
   $('nextq').onclick = () => { pi = (pi + 1) % PROMPTS.length; $('prompt').textContent = PROMPTS[pi]; };
   if ($('breathe')) $('breathe').onclick = breathe;
   bindPriv();
@@ -392,7 +452,8 @@ function series(k, n) {
   for (let i = 0; i < n; i++) {
     const d = addDays(t, -(n - 1 - i)), e = getEntry(d);
     const mo = e ? (k === 's' ? (e.s == null ? null : IND.s.hours[e.s]) : (e[k] == null ? null : e[k])) : null, ev = e && k !== 's' ? evOf(e, k) : null;
-    days.push({ d, mo, ev, pts: [mo, ev].filter(v => v != null) });
+    const mid = e && k !== 's' && ev != null ? relevesOf(e).map(x => x.r[k]).filter(v => v != null).slice(1, -1) : [];
+    days.push({ d, mo, ev, mid, pts: [mo, ...mid, ev].filter(v => v != null) });
     days[days.length - 1].v = days[days.length - 1].pts.length ? mean(days[days.length - 1].pts) : null;
   }
   /* médiane glissante 7 jours : chaque point (matin, soir) compte pour une donnée */
@@ -430,7 +491,7 @@ function slotMeans(pts) {
   const out = [];
   pts.forEach((p, i) => {
     const before = pts.slice(Math.max(0, i - 6), i).flatMap(x => x.pts);
-    [[p.mo], [p.mo, p.ev]].forEach(cur => { const w = before.concat(cur.filter(v => v != null)); out.push(w.length ? median(w) : null); });
+    [[p.mo], [p.mo, ...(p.mid || []), p.ev]].forEach(cur => { const w = before.concat(cur.filter(v => v != null)); out.push(w.length ? median(w) : null); });
   });
   return out;
 }
@@ -445,9 +506,10 @@ function chartSvg(k, pts) {
   g += labDays.map((i, j) => `<text x="${dayX(i)}" y="${H - (n <= 7 ? 22 : 6)}" text-anchor="${n <= 14 ? 'middle' : j === 0 ? 'start' : j === 2 ? 'end' : 'middle'}">${fmtShort(pts[i].d)}</text>`).join('');
   if (n <= 7) g += pts.map((p, i) => `<text class="mom" x="${slotX(2 * i, n)}" y="${H - 6}" text-anchor="middle">matin</text><text class="mom" x="${slotX(2 * i + 1, n)}" y="${H - 6}" text-anchor="middle">soir</text>`).join('');
   const r = n > 45 ? 2.5 : n > 20 ? 3.5 : 5, sw = r < 4 ? 1.6 : 2.5;
-  const dots = pts.map((p, i) => (p.mo == null ? '' : `<circle class="dot" cx="${slotX(2 * i, n)}" cy="${y(p.mo)}" r="${r}"/>`) + (p.ev == null ? '' : `<circle class="dot ev" cx="${slotX(2 * i + 1, n)}" cy="${y(p.ev)}" r="${r}" style="stroke-width:${sw}"/>`)).join('');
+  const midX = (i, j, m) => slotX(2 * i, n) + (j + 1) / (m + 1) * step;
+  const dots = pts.map((p, i) => (p.mid || []).map((v, j) => `<circle class="dot mid" cx="${midX(i, j, p.mid.length)}" cy="${y(v)}" r="${r * .8}"/>`).join('') + (p.mo == null ? '' : `<circle class="dot" cx="${slotX(2 * i, n)}" cy="${y(p.mo)}" r="${r}"/>`) + (p.ev == null ? '' : `<circle class="dot ev" cx="${slotX(2 * i + 1, n)}" cy="${y(p.ev)}" r="${r}" style="stroke-width:${sw}"/>`)).join('');
   /* courbe point à point (jour le jour) : relie les réponses consécutives, coupée après plus d'un jour sans réponse */
-  const raws = []; pts.forEach((p, i) => { if (p.mo != null) raws.push([2 * i, p.mo]); if (p.ev != null) raws.push([2 * i + 1, p.ev]); });
+  const raws = []; pts.forEach((p, i) => { if (p.mo != null) raws.push([2 * i, p.mo]); (p.mid || []).forEach((v, j) => raws.push([2 * i + (j + 1) / (p.mid.length + 1), v])); if (p.ev != null) raws.push([2 * i + 1, p.ev]); });
   const runs = []; raws.forEach((q, j) => { if (j && q[0] - raws[j - 1][0] <= 4) runs[runs.length - 1].push(q); else runs.push([q]); });
   const rawPath = runs.filter(rn => rn.length > 1).map(rn => `<path class="raw" d="M${rn.map(([sl, v]) => slotX(sl, n).toFixed(1) + ' ' + y(v).toFixed(1)).join(' L')}"/>`).join('');
   const sm = slotMeans(pts), seg = []; sm.forEach((m, j) => { if (m != null) seg.push([slotX(j, n), y(m)]); });
@@ -686,6 +748,7 @@ function renderTrends() {
       const e = getEntry(p.d) || {};
       const one = k === 's' ? (e.s == null ? null : esc(IND.s.labels[e.s] + (e.q != null ? ' · ' + IND.q.labels[e.q].toLowerCase() : ''))) : (soir ? (evOf(e, k) == null ? null : esc(IND[k].labels[evOf(e, k) - 1])) : (e[k] == null ? null : esc(IND[k].labels[e[k] - 1])));
       let t = `<b>${esc(fmtShort(p.d))}${k === 's' ? '' : soir ? ' soir' : ' matin'}</b><br>${one == null ? 'Pas de réponse' : one}`;
+      if (soir && p.mid && p.mid.length) t += `<br>Entre-temps : ${p.mid.map(v => esc(IND[k].labels[v - 1])).join(', ')}`;
       const sm = slotMeans(pts)[slot];
       if (sm != null) t += `<br>Tendance sur 7 j : ${fmtAvg(k, sm)}`;
       tip.innerHTML = t; tip.hidden = false;
@@ -709,6 +772,8 @@ function renderSettings() {
   const qrow = k => `<button type="button" class="ind-row" data-q="${k}" style="--t:var(${IND[k].t});margin-bottom:8px" aria-pressed="${mine.has(k)}"><span class="tick">✓</span><div><b>${IND[k].title}</b><small>${esc(IND[k].ask)}</small>${k === 'x' ? '<small>Question sensible. Si ta réponse est difficile, l’app te donne des numéros d’aide.</small>' : ''}</div></button>`;
   html += `<article class="card"><h3 class="section-title">Mes questions</h3><p class="hint" style="margin-bottom:10px">Coche les questions que tu veux voir chaque jour. Moins il y en a, plus c’est rapide. Tes réponses déjà saisies sont conservées.</p>
     <h4 class="wk-h">L’essentiel</h4>${CORE.map(qrow).join('')}<h4 class="wk-h">Pour affiner</h4>${EXTRA.map(qrow).join('')}<p class="hint" id="qmsg"></p></article>`;
+  html += `<article class="card"><h3 class="section-title">Nouveau relevé</h3><p class="hint" style="margin-bottom:10px">Si tu reviens modifier une réponse après ce délai, l’app te demande si tu veux écraser l’ancien relevé ou en ajouter un nouveau.</p>
+    <select id="gap" class="ev-input" aria-label="Délai avant de proposer un nouveau relevé">${[1, 2, 3, 4, 6, 8, 12].map(h => `<option value="${h}" ${gapH() === h ? 'selected' : ''}>Après ${h} h</option>`).join('')}</select></article>`;
   const hasPriv = Object.keys(state.priv).length > 0;
   html += `<article class="card"><h3 class="section-title">Verrouillage</h3>${!lockSupported()
     ? '<p class="hint">Indisponible ici : il faut ouvrir l’app en https dans un navigateur qui gère le verrouillage du téléphone.</p>'
@@ -721,6 +786,7 @@ function renderSettings() {
     state.profile = { ...(state.profile || {}), ind: CAT_ORDER.filter(x => set.has(x)) }; save();
     b.setAttribute('aria-pressed', set.has(k)); $('qmsg').textContent = '';
   });
+  $('gap').onchange = ev => { state.gap = +ev.target.value; save(); };
   $('sback').onclick = () => { location.hash = '#' + (lastTab === 'reglages' ? 'today' : lastTab); };
   ['noon-on', 'noon-t', 'eve-on', 'eve-t'].forEach(i => $('lg-' + i).onchange = () => { Object.assign(state.reminders, readRem('lg')); save(); if (state.reminders.noon.on || state.reminders.eve.on) askNotif().then(() => renderSettings()); });
   if ($('notif')) $('notif').onclick = () => askNotif().then(() => renderSettings());
@@ -749,6 +815,7 @@ function renderLog() {
     const e = state.entries[d] || {};
     const m = myInd().filter(k => ans(e, k)).slice(0, 3).map(k => `<span style="--c:var(${IND[k].c})">${esc(lblEntry(e, k))}</span>`).join('');
     return `<button type="button" class="card log-item" data-d="${d}"><div class="log-top"><span class="log-date">${esc(fmtLong(d))}</span></div><div class="mini">${m}</div>
+      ${(() => { const rs = relsFor(e, myInd().filter(k => k !== 's')); return rs ? `<ul class="log-rels">${rs.map(x => `<li><b>${esc(x.t)}</b> ${myInd().filter(k => k !== 's' && x.r[k] != null).map(k => `<span style="--c:var(${IND[k].c})">${esc(IND[k].labels[x.r[k] - 1])}</span>`).join('')}</li>`).join('')}</ul>` : ''; })()}
       ${(e.tags || []).length ? `<div class="log-tags">${e.tags.map(t => `<span class="tagmini">${esc(t)}</span>`).join('')}</div>` : ''}
       ${(e.note || '').trim() ? `<p class="log-note">${esc(e.note)}</p>` : ''}${e.ev && e.ev.n ? `<p class="log-note"><b>Ce qui a changé le soir :</b> ${esc(e.ev.n)}</p>` : ''}${state.priv[d] ? (logPriv ? `<div class="log-priv">${LOCK_SVG}<p>${esc(logPriv[d] || 'Note illisible sur cet appareil.')}</p></div>` : `<div class="log-tags"><span class="tagmini">Note privée</span></div>`) : ''}</button>`;
   }).join('') : `<article class="card"><p class="empty-note">${onlyNotes ? 'Aucune note pour l’instant.' : 'Le journal est vide pour l’instant.'}</p></article>`;
@@ -774,7 +841,7 @@ function renderLog() {
     try {
       const o = JSON.parse(await ev.target.files[0].text());
       if (!o.entries) throw 0;
-      Object.assign(state.entries, o.entries); state.tags = [...new Set([...state.tags, ...(o.tags || [])])]; if (!state.profile && o.profile) state.profile = migrateInd(o.profile); if (o.reminders) Object.assign(state.reminders, o.reminders); save();
+      Object.assign(state.entries, o.entries); state.tags = [...new Set([...state.tags, ...(o.tags || [])])]; if (!state.profile && o.profile) state.profile = migrateInd(o.profile); if (o.reminders) Object.assign(state.reminders, o.reminders); if (o.gap) state.gap = o.gap; save();
       toast('Données importées'); renderLog();
     } catch (e) { toast('Fichier illisible'); }
   };
@@ -808,12 +875,12 @@ function reportHtml(n) {
     <table><thead><tr><th>Suivi</th><th>Niveau habituel</th><th>Variations</th><th>Jours difficiles</th><th>Plus bas – plus haut</th><th>Réponses</th><th>Évolution*</th></tr></thead><tbody>
     ${rows.map(r => `<tr><td>${esc(IND[r.k].title)}</td><td>${f(r.k, r.cu)}</td><td>${r.b ? (r.b.varia || '–') : '–'}</td><td>${r.b ? r.b.hp + ' %' : '–'}</td><td>${r.mn == null ? '–' : fmtWord(r.k, r.mn) + ' – ' + fmtWord(r.k, r.mx)}</td><td>${r.nb}</td><td>${r.d == null ? '–' : Math.abs(r.d) < 0.05 ? 'stable' : (r.d > 0 ? '+' : '−') + num(Math.abs(r.d))}</td></tr>`).join('')}
     </tbody></table>
-    <p class="r-note">Échelles de 1 à 5 (sommeil en heures). *Écart avec les ${n} jours précédents. Courbes : points pleins = matin, cercles = soir, trait épais = réponses point à point, ligne fine = tendance sur la dernière semaine (matin et soir comptés séparément).</p>
+    <p class="r-note">Échelles de 1 à 5 (sommeil en heures). *Écart avec les ${n} jours précédents. Courbes : points pleins = matin, cercles = soir, trait épais = réponses point à point (petits points pleins : relevés intermédiaires de la journée), ligne fine = tendance sur la dernière semaine (matin et soir comptés séparément).</p>
     ${tags ? `<p><b>Repères les plus notés :</b> ${tags}.</p>` : ''}
     <h2>Courbes</h2><div class="r-charts">${rows.map(r => r.nb ? `<figure class="chart" style="--c:var(${IND[r.k].c})"><figcaption>${esc(IND[r.k].title)}</figcaption>${chartSvg(r.k, r.pts).replace(/<div class="tip".*$/, '')}</figure>` : '').join('')}</div>
     <h2>Journal jour par jour</h2>
     <table class="r-log"><thead><tr><th>Date</th><th>Réponses</th><th>Repères et notes</th></tr></thead><tbody>
-    ${days.map(d => { const e = state.entries[d]; return `<tr><td>${esc(fromIso(d).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }))}</td><td>${inds.filter(k => ans(e, k)).map(k => `${esc(IND[k].title)} : ${esc(lab(k, e))}${k === 's' && e.q != null ? ' (' + esc(IND.q.labels[e.q].toLowerCase()) + ')' : ''}`).join('<br>')}</td><td>${(e.tags || []).length ? '<i>' + (e.tags || []).map(esc).join(', ') + '</i><br>' : ''}${esc(e.note || '').replace(/\n/g, '<br>')}${e.ev && e.ev.n ? `<br><i>Soir :</i> ${esc(e.ev.n)}` : ''}</td></tr>`; }).join('') || '<tr><td colspan="3">Aucune donnée sur cette période.</td></tr>'}
+    ${days.map(d => { const e = state.entries[d]; return `<tr><td>${esc(fromIso(d).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }))}</td><td>${(() => { const rs = relsFor(e, inds.filter(k => k !== 's')); return inds.filter(k => ans(e, k) && (!rs || k === 's')).map(k => `${esc(IND[k].title)} : ${esc(lab(k, e))}${k === 's' && e.q != null ? ' (' + esc(IND.q.labels[e.q].toLowerCase()) + ')' : ''}`).concat(rs ? rs.map(x => `<b>${esc(x.t)}</b> : ` + inds.filter(k => k !== 's' && x.r[k] != null).map(k => `${esc(IND[k].title)} ${esc(IND[k].labels[x.r[k] - 1])}`).join(' · ')) : []).join('<br>'); })()}</td><td>${(e.tags || []).length ? '<i>' + (e.tags || []).map(esc).join(', ') + '</i><br>' : ''}${esc(e.note || '').replace(/\n/g, '<br>')}${e.ev && e.ev.n ? `<br><i>Soir :</i> ${esc(e.ev.n)}` : ''}</td></tr>`; }).join('') || '<tr><td colspan="3">Aucune donnée sur cette période.</td></tr>'}
     </tbody></table>
     <p class="r-note">Ces informations sont des observations personnelles, données à titre indicatif. Elles ne constituent pas un diagnostic.</p>`;
 }
