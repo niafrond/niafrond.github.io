@@ -152,6 +152,11 @@ function setRel(day, k, v, add) {
   if (v == null) delete c.r[k]; else c.r[k] = v;
   patch(day, { rl: h.filter(x => Object.keys(x.r).length) });
 }
+/* Relevés de la journée à afficher (journal, PDF) : seulement s'il y en a au moins deux */
+function relsFor(e, ks) {
+  const rs = relevesOf(e).filter(x => ks.some(k => x.r[k] != null));
+  return rs.length < 2 ? null : rs.map(x => ({ t: x.t != null ? hhmm(x.t) : (x.l || 'Relevé'), r: x.r }));
+}
 function askRel(k, v, last) {
   const old = IND[k].labels[last.r[k] - 1], now = IND[k].labels[v - 1], hrs = Math.max(1, Math.round((Date.now() - last.t) / 36e5));
   const el = document.createElement('div'); el.className = 'sheet-bg'; el.setAttribute('role', 'dialog');
@@ -810,6 +815,7 @@ function renderLog() {
     const e = state.entries[d] || {};
     const m = myInd().filter(k => ans(e, k)).slice(0, 3).map(k => `<span style="--c:var(${IND[k].c})">${esc(lblEntry(e, k))}</span>`).join('');
     return `<button type="button" class="card log-item" data-d="${d}"><div class="log-top"><span class="log-date">${esc(fmtLong(d))}</span></div><div class="mini">${m}</div>
+      ${(() => { const rs = relsFor(e, myInd().filter(k => k !== 's')); return rs ? `<ul class="log-rels">${rs.map(x => `<li><b>${esc(x.t)}</b> ${myInd().filter(k => k !== 's' && x.r[k] != null).map(k => `<span style="--c:var(${IND[k].c})">${esc(IND[k].labels[x.r[k] - 1])}</span>`).join('')}</li>`).join('')}</ul>` : ''; })()}
       ${(e.tags || []).length ? `<div class="log-tags">${e.tags.map(t => `<span class="tagmini">${esc(t)}</span>`).join('')}</div>` : ''}
       ${(e.note || '').trim() ? `<p class="log-note">${esc(e.note)}</p>` : ''}${e.ev && e.ev.n ? `<p class="log-note"><b>Ce qui a changé le soir :</b> ${esc(e.ev.n)}</p>` : ''}${state.priv[d] ? (logPriv ? `<div class="log-priv">${LOCK_SVG}<p>${esc(logPriv[d] || 'Note illisible sur cet appareil.')}</p></div>` : `<div class="log-tags"><span class="tagmini">Note privée</span></div>`) : ''}</button>`;
   }).join('') : `<article class="card"><p class="empty-note">${onlyNotes ? 'Aucune note pour l’instant.' : 'Le journal est vide pour l’instant.'}</p></article>`;
@@ -869,12 +875,12 @@ function reportHtml(n) {
     <table><thead><tr><th>Suivi</th><th>Niveau habituel</th><th>Variations</th><th>Jours difficiles</th><th>Plus bas – plus haut</th><th>Réponses</th><th>Évolution*</th></tr></thead><tbody>
     ${rows.map(r => `<tr><td>${esc(IND[r.k].title)}</td><td>${f(r.k, r.cu)}</td><td>${r.b ? (r.b.varia || '–') : '–'}</td><td>${r.b ? r.b.hp + ' %' : '–'}</td><td>${r.mn == null ? '–' : fmtWord(r.k, r.mn) + ' – ' + fmtWord(r.k, r.mx)}</td><td>${r.nb}</td><td>${r.d == null ? '–' : Math.abs(r.d) < 0.05 ? 'stable' : (r.d > 0 ? '+' : '−') + num(Math.abs(r.d))}</td></tr>`).join('')}
     </tbody></table>
-    <p class="r-note">Échelles de 1 à 5 (sommeil en heures). *Écart avec les ${n} jours précédents. Courbes : points pleins = matin, cercles = soir, trait épais = réponses point à point, ligne fine = tendance sur la dernière semaine (matin et soir comptés séparément).</p>
+    <p class="r-note">Échelles de 1 à 5 (sommeil en heures). *Écart avec les ${n} jours précédents. Courbes : points pleins = matin, cercles = soir, trait épais = réponses point à point (petits points pleins : relevés intermédiaires de la journée), ligne fine = tendance sur la dernière semaine (matin et soir comptés séparément).</p>
     ${tags ? `<p><b>Repères les plus notés :</b> ${tags}.</p>` : ''}
     <h2>Courbes</h2><div class="r-charts">${rows.map(r => r.nb ? `<figure class="chart" style="--c:var(${IND[r.k].c})"><figcaption>${esc(IND[r.k].title)}</figcaption>${chartSvg(r.k, r.pts).replace(/<div class="tip".*$/, '')}</figure>` : '').join('')}</div>
     <h2>Journal jour par jour</h2>
     <table class="r-log"><thead><tr><th>Date</th><th>Réponses</th><th>Repères et notes</th></tr></thead><tbody>
-    ${days.map(d => { const e = state.entries[d]; return `<tr><td>${esc(fromIso(d).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }))}</td><td>${inds.filter(k => ans(e, k)).map(k => `${esc(IND[k].title)} : ${esc(lab(k, e))}${k === 's' && e.q != null ? ' (' + esc(IND.q.labels[e.q].toLowerCase()) + ')' : ''}`).join('<br>')}</td><td>${(e.tags || []).length ? '<i>' + (e.tags || []).map(esc).join(', ') + '</i><br>' : ''}${esc(e.note || '').replace(/\n/g, '<br>')}${e.ev && e.ev.n ? `<br><i>Soir :</i> ${esc(e.ev.n)}` : ''}</td></tr>`; }).join('') || '<tr><td colspan="3">Aucune donnée sur cette période.</td></tr>'}
+    ${days.map(d => { const e = state.entries[d]; return `<tr><td>${esc(fromIso(d).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }))}</td><td>${(() => { const rs = relsFor(e, inds.filter(k => k !== 's')); return inds.filter(k => ans(e, k) && (!rs || k === 's')).map(k => `${esc(IND[k].title)} : ${esc(lab(k, e))}${k === 's' && e.q != null ? ' (' + esc(IND.q.labels[e.q].toLowerCase()) + ')' : ''}`).concat(rs ? rs.map(x => `<b>${esc(x.t)}</b> : ` + inds.filter(k => k !== 's' && x.r[k] != null).map(k => `${esc(IND[k].title)} ${esc(IND[k].labels[x.r[k] - 1])}`).join(' · ')) : []).join('<br>'); })()}</td><td>${(e.tags || []).length ? '<i>' + (e.tags || []).map(esc).join(', ') + '</i><br>' : ''}${esc(e.note || '').replace(/\n/g, '<br>')}${e.ev && e.ev.n ? `<br><i>Soir :</i> ${esc(e.ev.n)}` : ''}</td></tr>`; }).join('') || '<tr><td colspan="3">Aucune donnée sur cette période.</td></tr>'}
     </tbody></table>
     <p class="r-note">Ces informations sont des observations personnelles, données à titre indicatif. Elles ne constituent pas un diagnostic.</p>`;
 }
