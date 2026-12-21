@@ -103,6 +103,7 @@ const ans = (e, k) => !!e && (e[k] != null || evOf(e, k) != null);
 const lastVal = (e, k) => evOf(e, k) ?? ((e && e[k]) ?? null);
 function raw(e, k) {
   if (!e) return null;
+  if (e.rl && k !== 's') { const vs = e.rl.map(x => x.r[k]).filter(v => v != null); return vs.length ? vs.reduce((a, b) => a + b, 0) / vs.length : null; }
   const a = e[k] == null ? null : e[k], b = evOf(e, k);
   return a != null && b != null ? (a + b) / 2 : a != null ? a : b;
 }
@@ -446,7 +447,8 @@ function series(k, n) {
   for (let i = 0; i < n; i++) {
     const d = addDays(t, -(n - 1 - i)), e = getEntry(d);
     const mo = e ? (k === 's' ? (e.s == null ? null : IND.s.hours[e.s]) : (e[k] == null ? null : e[k])) : null, ev = e && k !== 's' ? evOf(e, k) : null;
-    days.push({ d, mo, ev, pts: [mo, ev].filter(v => v != null) });
+    const mid = e && k !== 's' && ev != null ? relevesOf(e).map(x => x.r[k]).filter(v => v != null).slice(1, -1) : [];
+    days.push({ d, mo, ev, mid, pts: [mo, ...mid, ev].filter(v => v != null) });
     days[days.length - 1].v = days[days.length - 1].pts.length ? mean(days[days.length - 1].pts) : null;
   }
   /* médiane glissante 7 jours : chaque point (matin, soir) compte pour une donnée */
@@ -484,7 +486,7 @@ function slotMeans(pts) {
   const out = [];
   pts.forEach((p, i) => {
     const before = pts.slice(Math.max(0, i - 6), i).flatMap(x => x.pts);
-    [[p.mo], [p.mo, p.ev]].forEach(cur => { const w = before.concat(cur.filter(v => v != null)); out.push(w.length ? median(w) : null); });
+    [[p.mo], [p.mo, ...(p.mid || []), p.ev]].forEach(cur => { const w = before.concat(cur.filter(v => v != null)); out.push(w.length ? median(w) : null); });
   });
   return out;
 }
@@ -499,9 +501,10 @@ function chartSvg(k, pts) {
   g += labDays.map((i, j) => `<text x="${dayX(i)}" y="${H - (n <= 7 ? 22 : 6)}" text-anchor="${n <= 14 ? 'middle' : j === 0 ? 'start' : j === 2 ? 'end' : 'middle'}">${fmtShort(pts[i].d)}</text>`).join('');
   if (n <= 7) g += pts.map((p, i) => `<text class="mom" x="${slotX(2 * i, n)}" y="${H - 6}" text-anchor="middle">matin</text><text class="mom" x="${slotX(2 * i + 1, n)}" y="${H - 6}" text-anchor="middle">soir</text>`).join('');
   const r = n > 45 ? 2.5 : n > 20 ? 3.5 : 5, sw = r < 4 ? 1.6 : 2.5;
-  const dots = pts.map((p, i) => (p.mo == null ? '' : `<circle class="dot" cx="${slotX(2 * i, n)}" cy="${y(p.mo)}" r="${r}"/>`) + (p.ev == null ? '' : `<circle class="dot ev" cx="${slotX(2 * i + 1, n)}" cy="${y(p.ev)}" r="${r}" style="stroke-width:${sw}"/>`)).join('');
+  const midX = (i, j, m) => slotX(2 * i, n) + (j + 1) / (m + 1) * step;
+  const dots = pts.map((p, i) => (p.mid || []).map((v, j) => `<circle class="dot mid" cx="${midX(i, j, p.mid.length)}" cy="${y(v)}" r="${r * .8}"/>`).join('') + (p.mo == null ? '' : `<circle class="dot" cx="${slotX(2 * i, n)}" cy="${y(p.mo)}" r="${r}"/>`) + (p.ev == null ? '' : `<circle class="dot ev" cx="${slotX(2 * i + 1, n)}" cy="${y(p.ev)}" r="${r}" style="stroke-width:${sw}"/>`)).join('');
   /* courbe point à point (jour le jour) : relie les réponses consécutives, coupée après plus d'un jour sans réponse */
-  const raws = []; pts.forEach((p, i) => { if (p.mo != null) raws.push([2 * i, p.mo]); if (p.ev != null) raws.push([2 * i + 1, p.ev]); });
+  const raws = []; pts.forEach((p, i) => { if (p.mo != null) raws.push([2 * i, p.mo]); (p.mid || []).forEach((v, j) => raws.push([2 * i + (j + 1) / (p.mid.length + 1), v])); if (p.ev != null) raws.push([2 * i + 1, p.ev]); });
   const runs = []; raws.forEach((q, j) => { if (j && q[0] - raws[j - 1][0] <= 4) runs[runs.length - 1].push(q); else runs.push([q]); });
   const rawPath = runs.filter(rn => rn.length > 1).map(rn => `<path class="raw" d="M${rn.map(([sl, v]) => slotX(sl, n).toFixed(1) + ' ' + y(v).toFixed(1)).join(' L')}"/>`).join('');
   const sm = slotMeans(pts), seg = []; sm.forEach((m, j) => { if (m != null) seg.push([slotX(j, n), y(m)]); });
@@ -740,6 +743,7 @@ function renderTrends() {
       const e = getEntry(p.d) || {};
       const one = k === 's' ? (e.s == null ? null : esc(IND.s.labels[e.s] + (e.q != null ? ' · ' + IND.q.labels[e.q].toLowerCase() : ''))) : (soir ? (evOf(e, k) == null ? null : esc(IND[k].labels[evOf(e, k) - 1])) : (e[k] == null ? null : esc(IND[k].labels[e[k] - 1])));
       let t = `<b>${esc(fmtShort(p.d))}${k === 's' ? '' : soir ? ' soir' : ' matin'}</b><br>${one == null ? 'Pas de réponse' : one}`;
+      if (soir && p.mid && p.mid.length) t += `<br>Entre-temps : ${p.mid.map(v => esc(IND[k].labels[v - 1])).join(', ')}`;
       const sm = slotMeans(pts)[slot];
       if (sm != null) t += `<br>Tendance sur 7 j : ${fmtAvg(k, sm)}`;
       tip.innerHTML = t; tip.hidden = false;

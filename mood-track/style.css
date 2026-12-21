@@ -380,3 +380,4 @@ body.locked > *:not(#lockscreen) { display: none !important; }
 .sheet { background: var(--surface); width: min(100%, 520px); border-radius: 26px 26px 0 0; padding: 22px 18px calc(18px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; }
 .sheet h3 { margin: 0; font: 800 1.15rem var(--display); }
 .sheet p { margin: 0 0 4px; }
+.chart .dot.mid { fill: var(--c); stroke: var(--surface, #fff); stroke-width: 1; opacity: .75; }
