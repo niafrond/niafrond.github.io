@@ -79,9 +79,9 @@ const myInd = () => CAT_ORDER.filter(k => (state.profile ? state.profile.ind : D
 /* ---------- Données ---------- */
 const DEF_REM = () => ({ noon: { on: false, t: '12:30' }, eve: { on: false, t: '20:00' }, last: {} });
 let state = load();
-function blank() { return { entries: {}, tags: [], profile: null, reminders: DEF_REM(), priv: {}, lock: null, bilans: {}, gap: 3 }; }
+function blank() { return { entries: {}, tags: [], profile: null, reminders: DEF_REM(), priv: {}, lock: null, bilans: {}, gap: 1 }; }
 function load() {
-  try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && o.entries) return { entries: o.entries, tags: o.tags || [], profile: migrateInd(o.profile) || (Object.keys(o.entries).length ? { ind: DEFAULT_IND } : null), reminders: Object.assign(DEF_REM(), o.reminders || {}), priv: o.priv || {}, lock: o.lock || null, bilans: o.bilans || {}, gap: o.gap || 3 }; } catch (e) {}
+  try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && o.entries) return { entries: o.entries, tags: o.tags || [], profile: migrateInd(o.profile) || (Object.keys(o.entries).length ? { ind: DEFAULT_IND } : null), reminders: Object.assign(DEF_REM(), o.reminders || {}), priv: o.priv || {}, lock: o.lock || null, bilans: o.bilans || {}, gap: o.gap || 1 }; } catch (e) {}
   return blank();
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); return true; } catch (e) { return false; } }
@@ -122,7 +122,7 @@ function getEntry(day) { return state.entries[day]; }
    e.rl = [{ t: horodatage (null pour un ancien matin/soir), r: { indicateur: 1-5 }, l: libellé d'un ancien relevé }].
    Chaque relevé garde l'état de la journée à un moment donné ; e[k] (premier relevé) et e.ev[k] (dernier, s'il y en a plusieurs)
    en sont dérivés pour les courbes, le calendrier, le journal et le PDF. Sommeil (s, q) : une réponse par jour, hors relevés. */
-const gapH = () => state.gap || 3;
+const gapH = () => state.gap || 1;
 const hhmm = t => { const d = new Date(t); return `${d.getHours()} h ${pad(d.getMinutes())}`; };
 function relevesOf(e) {
   if (e && e.rl) return e.rl;
