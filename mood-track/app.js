@@ -157,18 +157,6 @@ function relsFor(e, ks) {
   const rs = relevesOf(e).filter(x => ks.some(k => x.r[k] != null));
   return rs.length < 2 ? null : rs.map(x => ({ t: x.t != null ? hhmm(x.t) : (x.l || 'Relevé'), r: x.r }));
 }
-function askRel(k, v, last) {
-  const old = IND[k].labels[last.r[k] - 1], now = IND[k].labels[v - 1], hrs = Math.max(1, Math.round((Date.now() - last.t) / 36e5));
-  const el = document.createElement('div'); el.className = 'sheet-bg'; el.setAttribute('role', 'dialog');
-  el.innerHTML = `<div class="sheet"><h3>Ça a changé depuis tout à l’heure ?</h3><p>Tu avais répondu « ${esc(old)} » à ${hhmm(last.t)} (il y a ${hrs} h). Tu choisis « ${esc(now)} » : on garde l’ancien relevé ou on le remplace ?</p>
-    <button class="btn main" id="rel-add">Ajouter un nouveau relevé (garde l’historique)</button><button class="btn" id="rel-over">Écraser ma réponse de ${hhmm(last.t)}</button><button class="linkbtn" id="rel-no">Annuler</button></div>`;
-  document.body.appendChild(el);
-  const close = () => el.remove();
-  $('rel-add').onclick = () => { close(); setRel(cur, k, v, true); renderToday(); flash(); };
-  $('rel-over').onclick = () => { close(); setRel(cur, k, v, false); renderToday(); flash(); };
-  $('rel-no').onclick = close; el.onclick = ev => { if (ev.target === el) close(); };
-  $('rel-add').focus();
-}
 
 function patch(day, change) {
   if (change.ev) {
@@ -362,17 +350,15 @@ function breathe() {
 
 function dayCard(e, inds) {
   const ks = inds.filter(k => k !== 's' && k !== 'q'), all = relevesOf(e), h = all.filter(x => Object.keys(x.r).some(k => ks.includes(k)) || x.t != null);
-  const isToday = cur === todayIso();
   const row = x => { const i = all.indexOf(x), ch = ks.filter(k => x.r[k] != null);
     return `<li class="rel"><div class="rel-t">${x.t != null ? hhmm(x.t) : esc(x.l || 'Relevé')}</div><div class="rel-body">${ch.length ? ch.map(k => `<span class="rel-chip" style="${cs(k)}"><b>${esc(IND[k].title)}</b> ${esc(IND[k].labels[x.r[k] - 1])}</span>`).join('') : '<span class="hint">Pas encore de réponse</span>'}</div><button type="button" class="rel-del" data-del="${i}" aria-label="Supprimer ce relevé">×</button></li>`; };
   const moves = ks.map(k => { const vs = h.filter(x => x.r[k] != null).map(x => x.r[k]); if (new Set(vs).size < 2) return '';
     return `<li style="${cs(k)}"><b>${esc(IND[k].title)}</b> : ${vs.map(v => esc(IND[k].labels[v - 1])).filter((l, i, a) => i === 0 || l !== a[i - 1]).join(' → ')}</li>`; }).filter(Boolean);
-  if (!h.length && !isToday) return '';
+  if (!h.length) return '';
   return `<article class="card" id="daycard"><h3 class="section-title">Ma journée</h3>
-    <p class="hint" style="margin-bottom:10px">Chaque fois que tu reviens plus de ${gapH()} h après et que ta réponse change, tu peux écraser ou ajouter un relevé.</p>
-    ${h.length ? `<ul class="rels">${h.map(row).join('')}</ul>` : '<p class="hint">Aucun relevé pour l’instant.</p>'}
-    ${moves.length ? `<h4 class="wk-h">Ce qui a bougé</h4><ul class="moves">${moves.join('')}</ul>` : ''}
-    ${isToday && h.length ? '<button class="btn" id="relnew" style="margin-top:12px">Ajouter un relevé maintenant</button>' : ''}</article>`;
+    <p class="hint" style="margin-bottom:10px">Si tu modifies tes réponses plus de ${gapH()} h après ton dernier relevé, un nouveau relevé est créé automatiquement. La croix supprime un relevé.</p>
+    <ul class="rels">${h.map(row).join('')}</ul>
+    ${moves.length ? `<h4 class="wk-h">Ce qui a bougé</h4><ul class="moves">${moves.join('')}</ul>` : ''}</article>`;
 }
 function renderToday() {
   const e = getEntry(cur) || {};
@@ -414,8 +400,7 @@ function renderToday() {
     if (key === 's' || key === 'q') { patch(cur, { [key]: c[key] === i ? null : i }); renderToday(); flash(); return; }
     const v = i + 1, rs = relevesOf(c), last = rs[rs.length - 1], cv = last ? last.r[key] : null;
     if (cv === v) setRel(cur, key, null);
-    else if (cv != null && last.t != null && cur === todayIso() && Date.now() - last.t >= gapH() * 36e5) { askRel(key, v, last); return; }
-    else setRel(cur, key, v);
+    else setRel(cur, key, v, !!last && cur === todayIso() && (last.t == null || Date.now() - last.t >= gapH() * 36e5));
     renderToday(); flash();
   });
   document.querySelectorAll('.chip[data-tag]').forEach(b => b.onclick = () => {
@@ -434,8 +419,8 @@ function renderToday() {
     inp.onkeydown = ev => { if (ev.key === 'Enter') ok(); if (ev.key === 'Escape') renderToday(); };
     inp.onblur = ok;
   };
-  if ($('relnew')) $('relnew').onclick = () => { const h = relevesOf(getEntry(cur) || {}).map(x => ({ ...x, r: { ...x.r } })); h.push({ t: Date.now(), r: {} }); patch(cur, { rl: h }); renderToday(); };
-  document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const h = relevesOf(getEntry(cur) || {}).map(x => ({ ...x, r: { ...x.r } })); h.splice(+b.dataset.del, 1); patch(cur, { rl: h, ev: undefined }); renderToday(); flash(); });
+  document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const h = relevesOf(getEntry(cur) || {}).map(x => ({ ...x, r: { ...x.r } })); const backup = getEntry(cur) ? JSON.parse(JSON.stringify(getEntry(cur))) : null, day = cur; h.splice(+b.dataset.del, 1); patch(day, { rl: h, ev: undefined }); renderToday();
+    toast('Relevé supprimé', 'Annuler', () => { if (backup) state.entries[day] = backup; else delete state.entries[day]; save(); if (cur === day && location.hash.replace('#', '') !== 'trends') renderToday(); }); });
   $('nextq').onclick = () => { pi = (pi + 1) % PROMPTS.length; $('prompt').textContent = PROMPTS[pi]; };
   if ($('breathe')) $('breathe').onclick = breathe;
   bindPriv();
@@ -772,7 +757,7 @@ function renderSettings() {
   const qrow = k => `<button type="button" class="ind-row" data-q="${k}" style="--t:var(${IND[k].t});margin-bottom:8px" aria-pressed="${mine.has(k)}"><span class="tick">✓</span><div><b>${IND[k].title}</b><small>${esc(IND[k].ask)}</small>${k === 'x' ? '<small>Question sensible. Si ta réponse est difficile, l’app te donne des numéros d’aide.</small>' : ''}</div></button>`;
   html += `<article class="card"><h3 class="section-title">Mes questions</h3><p class="hint" style="margin-bottom:10px">Coche les questions que tu veux voir chaque jour. Moins il y en a, plus c’est rapide. Tes réponses déjà saisies sont conservées.</p>
     <h4 class="wk-h">L’essentiel</h4>${CORE.map(qrow).join('')}<h4 class="wk-h">Pour affiner</h4>${EXTRA.map(qrow).join('')}<p class="hint" id="qmsg"></p></article>`;
-  html += `<article class="card"><h3 class="section-title">Nouveau relevé</h3><p class="hint" style="margin-bottom:10px">Si tu reviens modifier une réponse après ce délai, l’app te demande si tu veux écraser l’ancien relevé ou en ajouter un nouveau.</p>
+  html += `<article class="card"><h3 class="section-title">Nouveau relevé</h3><p class="hint" style="margin-bottom:10px">Si tu modifies une réponse plus de ce temps après ton dernier relevé, un nouveau relevé est créé automatiquement (l’ancien est gardé).</p>
     <select id="gap" class="ev-input" aria-label="Délai avant de proposer un nouveau relevé">${[1, 2, 3, 4, 6, 8, 12].map(h => `<option value="${h}" ${gapH() === h ? 'selected' : ''}>Après ${h} h</option>`).join('')}</select></article>`;
   const hasPriv = Object.keys(state.priv).length > 0;
   html += `<article class="card"><h3 class="section-title">Verrouillage</h3>${!lockSupported()
