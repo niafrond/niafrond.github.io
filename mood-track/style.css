@@ -376,10 +376,6 @@ body.locked > *:not(#lockscreen) { display: none !important; }
 .rel-chip { background: color-mix(in srgb, var(--t) 70%, #fff); border-radius: 999px; padding: 4px 10px; font-size: .84rem; }
 .rel-del { border: 0; background: transparent; font-size: 1.3rem; width: 36px; height: 36px; border-radius: 50%; color: inherit; opacity: .55; }
 .moves li { background: color-mix(in srgb, var(--t) 45%, #fff); border-radius: 14px; padding: 8px 12px; font-size: .92rem; }
-.sheet-bg { position: fixed; inset: 0; z-index: 40; background: rgba(30, 20, 60, .45); display: flex; align-items: flex-end; justify-content: center; }
-.sheet { background: var(--surface); width: min(100%, 520px); border-radius: 26px 26px 0 0; padding: 22px 18px calc(18px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; }
-.sheet h3 { margin: 0; font: 800 1.15rem var(--display); }
-.sheet p { margin: 0 0 4px; }
 .chart .dot.mid { fill: var(--c); stroke: var(--surface, #fff); stroke-width: 1; opacity: .75; }
 .log-rels { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: .84rem; text-align: left; }
 .log-rels li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
