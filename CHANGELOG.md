@@ -1,3 +1,14 @@
+## [4.11.0](https://github.com/niafrond/niafrond.github.io/compare/v4.10.1...v4.11.0) (2026-12-21)
+
+### Features
+
+* **mood-track:** créer un relevé automatiquement et supprimer un relevé avec annulation ([9158753](https://github.com/niafrond/niafrond.github.io/commit/9158753c54143dc6d0521df7e825849cde74c244))
+
+### Bug Fixes
+
+* **mood-track:** garder la question du sommeil tant qu'elle est sans réponse ([108853a](https://github.com/niafrond/niafrond.github.io/commit/108853a2377b2e13e7a33b4efce566bf1a406ea1))
+* **mood-track:** masquer la question du sommeil pour une seconde saisie ([12c6abb](https://github.com/niafrond/niafrond.github.io/commit/12c6abb3444d2169320cfca0e7f96824b603a554))
+
 ## [4.10.1](https://github.com/niafrond/niafrond.github.io/compare/v4.10.0...v4.10.1) (2026-12-21)
 
 ### Bug Fixes

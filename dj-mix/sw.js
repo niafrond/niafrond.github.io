@@ -2,7 +2,7 @@
  * sw.js — Service Worker pour DJ Mix PWA
  */
 
-const CACHE = 'djmix-v4.10.1';
+const CACHE = 'djmix-v4.11.0';
 
 const ASSETS = [
   './',
