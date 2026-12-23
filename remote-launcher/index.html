@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sessions Claude du PC</title>
+<style>
+  :root{color-scheme:dark light;font-family:system-ui,sans-serif}
+  body{margin:0;padding:16px;max-width:560px;margin-inline:auto;background:#14161a;color:#eee}
+  h1{font-size:1.2rem;margin:0 0 16px}
+  .carte{background:#21242b;border-radius:14px;padding:14px;margin-bottom:14px}
+  .tete{display:flex;align-items:center;gap:10px;font-weight:600;font-size:1.05rem}
+  .pt{width:12px;height:12px;border-radius:50%;background:#c0392b;flex:none}
+  .pt.on{background:#2ecc71}
+  .actions{display:flex;gap:8px;margin-top:12px}
+  button{flex:1;padding:14px 8px;font-size:1rem;border:0;border-radius:10px;background:#3b82f6;color:#fff}
+  button.sec{background:#3a3f4a}
+  button:disabled{opacity:.5}
+  pre{margin:12px 0 0;padding:8px;background:#0d0f12;border-radius:8px;font-size:.7rem;overflow:auto;max-height:9em;white-space:pre-wrap;color:#9aa}
+  #msg{min-height:1.4em;color:#9ad;margin-bottom:8px}
+</style></head><body>
+<h1>Sessions Claude du PC</h1><div id="msg"></div><div id="liste"></div>
+<script>
+const msg=t=>document.getElementById('msg').textContent=t;
+async function charger(){
+  try{
+    const r=await fetch('/api/etat');if(!r.ok)throw 0;
+    const l=await r.json(),el=document.getElementById('liste');el.textContent='';
+    for(const p of l){
+      const c=document.createElement('div');c.className='carte';
+      const t=document.createElement('div');t.className='tete';
+      const pt=document.createElement('span');pt.className='pt'+(p.vivante?' on':'');
+      t.append(pt,p.label,Object.assign(document.createElement('small'),{textContent:p.vivante?'en cours':'arrêtée',style:'font-weight:400;opacity:.7'}));
+      const a=document.createElement('div');a.className='actions';
+      const b=(txt,act,cl)=>{const x=document.createElement('button');x.textContent=txt;x.className=cl||'';x.onclick=()=>agir(p,act,x);return x};
+      a.append(b(p.vivante?'Relancer':'Démarrer',p.vivante?'restart':'start'));
+      if(p.vivante)a.append(b('Arrêter','stop','sec'));
+      c.append(t,a);
+      if(p.fin){const pre=document.createElement('pre');pre.textContent=p.fin;c.append(pre)}
+      el.append(c);
+    }
+  }catch{msg('Impossible de joindre le PC')}
+}
+async function agir(p,act,btn){
+  document.querySelectorAll('button').forEach(b=>b.disabled=true);
+  msg((act==='stop'?'Arrêt de ':'Lancement de ')+p.label+'…');
+  try{
+    const r=await fetch(`/api/${encodeURIComponent(p.id)}/${act}`,{method:'POST'});
+    msg(r.ok?'Fait. La session apparaît dans l’appli Claude d’ici quelques secondes.':'Échec');
+  }catch{msg('Échec')}
+  setTimeout(charger,2500);
+}
+charger();setInterval(charger,15000);
+</script></body></html>
