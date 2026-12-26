@@ -145,5 +145,12 @@ export default {
       testMatch: ['<rootDir>/reveil-xtrem/tests/unit/**/*.test.js'],
       transform: {},
     },
+    // ── Alléger mes photos : JPEG sans perte, EXIF, ZIP (node, pas de DOM) ───
+    {
+      displayName: 'allege-photos-node',
+      testEnvironment: 'node',
+      testMatch: ['<rootDir>/allege-photos/tests/unit/**/*.test.js'],
+      transform: {},
+    },
   ],
 };

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Alléger mes photos</title>
+<meta name="claude:search" content="Outil web en français qui allège des photos JPEG et PNG téléchargées depuis Google Photos, sans changer un seul pixel. On dépose des photos ou un ZIP, on voit la place gagnée fichier par fichier, puis on suit les étapes pour remplacer les originaux. Fond jaune vif et gros chiffres noirs. Compresseur de photos sans perte.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Compresse les photos sans perte, directement dans le navigateur.">
+<link rel="icon" href="icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=Sofia+Sans+Condensed:wght@800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="band">
+  <h1>Alléger mes photos</h1>
+  <p>Vos JPEG et PNG perdent du poids, pas un seul pixel. Tout se passe dans ce navigateur : aucune photo n’est envoyée.</p>
+  <div id="drop">
+    <p><strong>Déposez ici vos photos, un dossier ou un ZIP de Google Photos</strong></p>
+    <div class="row">
+      <button type="button" id="pick">Choisir des fichiers</button>
+      <button type="button" id="pick-dir" class="quiet">Choisir un dossier</button>
+    </div>
+    <input type="file" id="files" multiple hidden accept="image/*,video/*,.zip,.heic">
+    <input type="file" id="dir" webkitdirectory hidden>
+  </div>
+  <p id="message" role="status"></p>
+</header>
+
+<main>
+<section class="band" id="results" hidden>
+  <div id="score">
+    <p id="gain"></p>
+    <div id="bars">
+      <div><span>Avant</span><i><b id="bar-before"></b></i><span id="before"></span></div>
+      <div><span>Après</span><i><b id="bar-after"></b></i><span id="after"></span></div>
+    </div>
+  </div>
+  <div id="work">
+    <progress id="progress" max="1" value="0" aria-label="Avancement"></progress>
+    <span id="count"></span>
+    <button type="button" id="stop" class="quiet">Arrêter</button>
+  </div>
+  <fieldset>
+    <legend>Quelles photos remplacer</legend>
+    <label>Gain minimal
+      <select id="min"><option value="0">Aucun</option><option value="3" selected>3 %</option><option value="5">5 %</option><option value="10">10 %</option></select>
+    </label>
+    <label><input type="checkbox" id="undated"> Inclure les photos sans date de prise de vue</label>
+    <label><input type="checkbox" id="skip-old"> Laisser celles d’avant juin 2021</label>
+  </fieldset>
+  <p id="old-note" hidden></p>
+  <div class="row">
+    <button type="button" id="save" disabled>Enregistrer les photos allégées</button>
+    <button type="button" id="clear" class="quiet">Vider la liste</button>
+  </div>
+  <p id="saved" role="status"></p>
+  <div class="row" id="tabs" role="group" aria-label="Filtrer la liste">
+    <button type="button" data-tab="all" aria-pressed="true"></button>
+    <button type="button" data-tab="swap" aria-pressed="false"></button>
+    <button type="button" data-tab="keep" aria-pressed="false"></button>
+    <button type="button" id="copy" class="quiet" hidden>Copier les noms</button>
+  </div>
+  <ul id="list"></ul>
+  <button type="button" id="more" class="quiet" hidden>Afficher la suite</button>
+</section>
+
+<section class="band" id="how">
+  <h2>Remplacer les originaux dans Google Photos</h2>
+  <p>Google ne laisse aucune application supprimer ou remplacer vos photos : ces gestes restent à faire à la main. Un album par lot évite de se tromper.</p>
+  <ol>
+    <li><h3>Réunir</h3><p>Sur <a href="https://photos.google.com" target="_blank" rel="noopener">photos.google.com</a>, mettez un lot de photos dans un album « À remplacer », puis choisissez « Tout télécharger » dans son menu.</p></li>
+    <li><h3>Alléger</h3><p>Déposez le ZIP ici, attendez la fin, puis enregistrez les photos allégées.</p></li>
+    <li><h3>Renvoyer</h3><p>Importez-les dans Google Photos en qualité d’origine, et ouvrez-en quelques-unes pour contrôler la date et le lieu.</p></li>
+    <li><h3>Supprimer</h3><p>Retirez d’abord de l’album les fichiers de l’onglet « À garder », qui n’ont pas de remplaçant. Mettez le reste à la corbeille. La place revient quand vous la videz.</p></li>
+  </ol>
+  <h2>À savoir avant de commencer</h2>
+  <dl>
+    <div><dt>Le gain est modeste</dt><dd>Sans rien perdre, comptez souvent autour de 10 % sur un JPEG d’appareil photo. Essayez un petit lot avant de vous lancer.</dd></div>
+    <div><dt>Certaines photos ne coûtent rien</dt><dd>Celles sauvegardées avant juin 2021 en « Haute qualité » ne comptent pas dans votre espace. Les remplacer vous en ferait perdre.</dd></div>
+    <div><dt>Une nouvelle photo repart de zéro</dt><dd>Albums, favoris, descriptions, commentaires et partages restent attachés à l’original supprimé.</dd></div>
+    <div><dt>HEIC et vidéos ne bougent pas</dt><dd>Ces fichiers apparaissent dans « À garder » et ne sont pas modifiés.</dd></div>
+    <div><dt>Pour gagner beaucoup plus</dt><dd>Google Photos peut convertir toute la photothèque en « Économiseur d’espace », sans téléchargement. Mais cette conversion réduit la qualité, et limite les photos à 16 Mpx.</dd></div>
+  </dl>
+</section>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
