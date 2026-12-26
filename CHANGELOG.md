@@ -1,3 +1,13 @@
+## [4.12.0](https://github.com/niafrond/niafrond.github.io/compare/v4.11.0...v4.12.0) (2026-12-26)
+
+### Features
+
+* **remote-launcher:** relancer depuis le téléphone les sessions claude --remote-control des quatre projets ([4e5d785](https://github.com/niafrond/niafrond.github.io/commit/4e5d785042442da9bcd11d09d08341a534c71a1c))
+
+### Bug Fixes
+
+* **mood-track:** remplacer la tige sans tête du jardin par un bouton de fleur ([2675daa](https://github.com/niafrond/niafrond.github.io/commit/2675daaeff461537cb63ed76cb388af04840c649))
+
 ## [4.11.0](https://github.com/niafrond/niafrond.github.io/compare/v4.10.1...v4.11.0) (2026-12-21)
 
 ### Features
