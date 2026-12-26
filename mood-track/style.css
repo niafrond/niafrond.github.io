@@ -158,6 +158,7 @@ textarea::placeholder { color: var(--muted); opacity: .8; }
 .plant .lf { fill: var(--w1); }
 .plant .fl { fill: var(--w4); } .plant .ct { fill: #f7c95c; }
 .plant .soil { fill: var(--soft); }
+.plant .bud { fill: var(--w4); } .plant .bud-s { stroke: var(--drv); stroke-width: 2.4; stroke-linecap: round; fill: none; }
 
 /* Très coloré : une teinte par thème, thème clair uniquement */
 body { background: radial-gradient(900px 400px at 100% -10%, color-mix(in srgb, var(--w3) 55%, transparent), transparent), radial-gradient(700px 400px at -10% 30%, color-mix(in srgb, var(--w4) 50%, transparent), transparent), radial-gradient(800px 500px at 110% 80%, color-mix(in srgb, var(--w2) 55%, transparent), transparent), var(--bg); background-attachment: fixed; }
@@ -191,6 +192,7 @@ body { background: radial-gradient(900px 400px at 100% -10%, color-mix(in srgb, 
 .cal button { background: #fff; }
 .plant .soil { fill: color-mix(in srgb, var(--w4) 50%, #fff); }
 .plant .fl { fill: var(--pink); }
+.plant .bud { fill: color-mix(in srgb, var(--pink) 75%, #fff); }
 
 /* Encore plus de couleur */
 html { background: #ffe9c7; }

@@ -534,6 +534,7 @@ function plant(n) {
   let g = '<path class="st" d="M20 34V' + (n === 1 ? 26 : n === 2 ? 18 : 14) + '"/>';
   if (n === 1) g += '<ellipse class="lf" cx="16" cy="26" rx="4.5" ry="2.8" transform="rotate(-25 16 26)"/><ellipse class="lf" cx="24" cy="26" rx="4.5" ry="2.8" transform="rotate(25 24 26)"/>';
   if (n >= 2) g += '<ellipse class="lf" cx="14" cy="26" rx="5.5" ry="3" transform="rotate(-25 14 26)"/><ellipse class="lf" cx="26" cy="22" rx="5.5" ry="3" transform="rotate(25 26 22)"/>';
+  if (n === 2) g += '<path class="bud" d="M20 9.5C17 12.5 16.5 15.5 17.5 17.5Q20 19 22.5 17.5C23.5 15.5 23 12.5 20 9.5Z"/><path class="bud-s" d="M16.5 17.5Q20 20 23.5 17.5"/>';
   if (n === 3) g += '<g class="fl"><circle cx="20" cy="9" r="4"/><circle cx="14.5" cy="13" r="4"/><circle cx="25.5" cy="13" r="4"/><circle cx="16.5" cy="19" r="0"/></g><circle class="ct" cx="20" cy="12.5" r="3"/>';
   return `<svg class="plant" viewBox="0 0 40 40" aria-hidden="true">${base}${g}</svg>`;
 }
@@ -546,7 +547,7 @@ function garden() {
     cells += `<div title="${esc(fmtShort(d))}">${plant(n)}</div>`;
   }
   return `<article class="card sunny"><h3 class="section-title">Mon jardin · 28 derniers jours</h3><div class="garden">${cells}</div>
-    <p class="hint" style="margin-top:10px">Chaque réponse fait pousser la plante du jour. Les jours vides restent simplement de la terre, sans pression.${n3 ? ' ' + n3 + ' fleur' + (n3 > 1 ? 's' : '') + ' ce mois-ci.' : ''}</p></article>`;
+    <p class="hint" style="margin-top:10px">Chaque réponse fait pousser la plante du jour. Un bouton se forme quand tu réponds à plus de la moitié des questions, la fleur s'ouvre quand tu réponds à toutes. Les jours vides restent simplement de la terre, sans pression.${n3 ? ' ' + n3 + ' fleur' + (n3 > 1 ? 's' : '') + ' ce mois-ci.' : ''}</p></article>`;
 }
 function insight() {
   const rows = Object.values(state.entries).filter(e => e.s != null);

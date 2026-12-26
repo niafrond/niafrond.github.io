@@ -15,7 +15,7 @@ Carnet de bord quotidien pour un suivi psychologique : anxiété, sommeil, capac
   - Pas de thème sombre. Fond crème avec dégradés vifs ; chaque carte a sa teinte (anxiété pêche, sommeil lavande, tâches menthe, repères/journal ciel), réponses sélectionnées en couleur pleine, pastilles multicolores. Police Plus Jakarta Sans.
   - Accueil : carte d'en-tête dégradée avec salutation, « météo intérieure » (soleil → averses selon l'anxiété du jour) et exercice « Respirer 1 minute » (6 cycles inspire 4 s / expire 6 s). Message bienveillant au retour après plusieurs jours d'absence.
   - Journal : questions guidées tournantes (« Qu'est-ce qui t'a fait sourire… »), bouton « Autre question ». Toutes les réponses restent facultatives.
-  - Tendances : phrase de tendance sommeil ↔ énergie/anxiété (formulée comme tendance, jamais comme diagnostic ; affichée seulement avec ≥ 3 jours de bon et de mauvais sommeil et un écart ≥ 0,5), calendrier du mois coloré par anxiété (toucher un jour l'ouvre), jardin des 28 derniers jours (une plante par jour, qui grandit avec le nombre de réponses).
+  - Tendances : phrase de tendance sommeil ↔ énergie/anxiété (formulée comme tendance, jamais comme diagnostic ; affichée seulement avec ≥ 3 jours de bon et de mauvais sommeil et un écart ≥ 0,5), calendrier du mois coloré par anxiété (toucher un jour l'ouvre), jardin des 28 derniers jours (une plante par jour, qui grandit avec le nombre de réponses : terre, pousse, bouton fermé dès la moitié des questions, fleur ouverte quand toutes sont répondues ; jamais de tige nue).
   - Non retenu : notes vocales, photos, compagnon virtuel (hors périmètre local et léger).
 
 - 2026-12-18 (onboarding et indicateurs au choix) :
