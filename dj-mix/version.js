@@ -2,10 +2,10 @@
 // It mirrors root /version.js so that Capacitor (webDir: dj-mix) can bundle it.
 export const SITE_SEMVER = {
   major: 4,
-  minor: 15,
+  minor: 16,
   patch: 0,
   prerelease: '',
-  buildDate: '2026-12-27T12:55:35.173Z',
+  buildDate: '2026-12-27T13:26:09.652Z',
 };
 
 export function getVersion() {

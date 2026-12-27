@@ -1,3 +1,9 @@
+## [4.16.0](https://github.com/niafrond/niafrond.github.io/compare/v4.15.0...v4.16.0) (2026-12-27)
+
+### Features
+
+* **allege-videos:** ignorer les vidéos déjà allégées ([#830](https://github.com/niafrond/niafrond.github.io/issues/830)) ([3eb8503](https://github.com/niafrond/niafrond.github.io/commit/3eb8503c8dcf3b72970f35fb185c2dc2070ceb15))
+
 ## [4.15.0](https://github.com/niafrond/niafrond.github.io/compare/v4.14.0...v4.15.0) (2026-12-27)
 
 ### Features
