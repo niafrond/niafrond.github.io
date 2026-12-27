@@ -126,7 +126,8 @@ public class CompressService extends Service {
         int type = Build.VERSION.SDK_INT >= 35
                 ? ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING
                 : ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC;
-        ServiceCompat.startForeground(this, NOTIF_RUN, progressNotification(), type);
+        // Pas ServiceCompat : il efface le type mediaProcessing, ce qui fait planter Android 15.
+        startForeground(NOTIF_RUN, progressNotification(), type);
         getSystemService(NotificationManager.class).cancel(NOTIF_DONE);
         if (!wakeLock.isHeld()) wakeLock.acquire(6 * 60 * 60 * 1000L);
         if (current == null) next();
