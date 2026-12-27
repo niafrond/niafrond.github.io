@@ -1,3 +1,9 @@
+## [4.13.0](https://github.com/niafrond/niafrond.github.io/compare/v4.12.0...v4.13.0) (2026-12-26)
+
+### Features
+
+* **allege-photos:** ajouter un compresseur de photos sans perte pour Google Photos ([f6b9c1f](https://github.com/niafrond/niafrond.github.io/commit/f6b9c1f8ce0bf1a98c79809cb7722ab821301126))
+
 ## [4.12.0](https://github.com/niafrond/niafrond.github.io/compare/v4.11.0...v4.12.0) (2026-12-26)
 
 ### Features
