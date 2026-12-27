@@ -127,3 +127,10 @@ Carnet de bord quotidien pour un suivi psychologique : anxiété, sommeil, capac
 - 2026-12-21 (sommeil et seconde saisie) : la question de la nuit (durée et qualité) n'est plus affichée pour une seconde saisie du jour, c'est-à-dire aujourd'hui quand un relevé existe déjà et que le dernier date de plus de X h (une modification créerait un nouveau relevé). Elle reste visible pour la première saisie et pour les jours passés ; la réponse déjà donnée est conservée. Cache du service worker v1.19.2.
 
 - 2026-12-21 (sommeil sans réponse) : la question de la nuit n'est masquée à la seconde saisie que si elle a déjà une réponse ; sans réponse, elle reste affichée. Cache v1.19.3.
+
+- 2026-12-27 (repères et ressentis) : les repères cochés (traitement, café, sport, repères personnalisés…) sont pris en compte dans Tendances.
+  - Section « Tes repères et tes ressentis » : pour chaque repère, moyenne de chaque indicateur les jours avec et les jours sans, sur 90 jours, « le jour même » ou « le lendemain ». Un jour « sans » est un jour renseigné où le repère n'est pas coché, compté à partir de sa première utilisation ; aujourd'hui n'est jamais compté « sans ». Le sommeil est lu sur la nuit qui suit (réponse du lendemain). Les idées sombres sont exclues, comme dans « Ce qui va avec quoi ».
+  - Au moins 4 jours avec et 4 jours sans pour comparer. Corrélation de rang ; « Lien net » si |r|·√(n−1) ≥ 3 (seuil élevé car beaucoup de couples sont testés), « À confirmer » dès 2. Seuls les liens nets sont mis en avant (6 au plus), un toucher ouvre le détail (graphe à deux points avec / sans).
+  - Repères souvent cochés les mêmes jours (corrélation ≥ 0,5) : signalés, leurs effets ne pouvant être séparés. Rappel « un lien n'est pas une cause » ; pour un repère de traitement, invitation à en parler au médecin et à ne rien changer seul.
+  - Courbes : choix d'un repère à marquer (ou aucun), les jours cochés sont teintés avec un trait en bas du graphe ; par défaut le repère au lien le plus net, sinon le plus utilisé. L'infobulle liste les repères du jour.
+  - PDF psy : tableau « Repères et ressentis » (liens nets sur la période, 10 au plus). Cache v1.20.0.

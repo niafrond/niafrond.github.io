@@ -484,11 +484,12 @@ function slotMeans(pts) {
   return out;
 }
 const slotX = (slot, n) => CH.L + (slot + 0.5) * (CH.W - CH.L - CH.R) / (2 * n);
-function chartSvg(k, pts) {
+function chartSvg(k, pts, mark) {
   const n = pts.length, { W, L, R } = CH, H = n <= 7 ? 204 : 190, T = 10, B = n <= 7 ? 42 : 28, [lo, hi] = k === 's' ? [4, 9] : [1, 5];
   const step = (W - L - R) / (2 * n), dayX = i => slotX(2 * i, n) + step / 2;
   const y = v => T + (hi - v) / (hi - lo) * (H - T - B);
   let g = (k === 's' ? [5, 7, 9] : [1, 3, 5]).map(t => `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}"/><text x="${L - 6}" y="${y(t) + 4}" text-anchor="end">${t}</text>`).join('');
+  if (mark) g = pts.map((p, i) => ((getEntry(p.d) || {}).tags || []).includes(mark) ? `<rect class="mark" x="${(L + 2 * i * step).toFixed(1)}" y="${T}" width="${(2 * step).toFixed(1)}" height="${H - B - T}"/><rect class="mark-t" x="${(L + 2 * i * step + step * .3).toFixed(1)}" y="${H - B - 5}" width="${(step * 1.4).toFixed(1)}" height="5" rx="2"/>` : '').join('') + g;
   if (n <= 31) g += pts.map((p, i) => i ? `<line class="daysep" x1="${L + 2 * i * step}" x2="${L + 2 * i * step}" y1="${T}" y2="${H - B}"/>` : '').join('');
   const labDays = n <= 14 ? pts.map((p, i) => i) : [0, Math.floor((n - 1) / 2), n - 1];
   g += labDays.map((i, j) => `<text x="${dayX(i)}" y="${H - (n <= 7 ? 22 : 6)}" text-anchor="${n <= 14 ? 'middle' : j === 0 ? 'start' : j === 2 ? 'end' : 'middle'}">${fmtShort(pts[i].d)}</text>`).join('');
@@ -646,6 +647,93 @@ function corrSection() {
       <p class="hint" style="margin-top:8px">Plus la case est foncée, plus le lien est net. Touche une case pour la voir en détail. Case grise : pas assez de jours pour savoir.</p></article>`;
 }
 
+/* ---------- Repères cochés et ressentis : jours avec / jours sans ----------
+   Un jour « sans » est un jour renseigné où le repère n'est pas coché, compté seulement à partir de la première utilisation du repère
+   (avant, on ne sait pas s'il était absent ou pas encore suivi) ; aujourd'hui n'est pas compté « sans », la journée n'étant pas finie.
+   La réponse « sommeil » d'un jour décrit la nuit qui le précède : l'effet d'un repère se lit donc sur la réponse du lendemain.
+   lag 0 = le jour même (et la nuit suivante), lag 1 = le lendemain. z = |r|·√(n-1) : seuil élevé car on teste beaucoup de couples. */
+const TAG_MIN = 4;
+let tagSel = null, tagLag = 0, markTag; /* markTag : undefined = choix automatique, '' = aucun */
+const tagsUsed = n => { const from = addDays(todayIso(), -(n - 1)), c = {}; Object.keys(state.entries).forEach(d => { if (d >= from && d <= todayIso()) (state.entries[d].tags || []).forEach(g => c[g] = (c[g] || 0) + 1); }); return Object.entries(c).sort((a, b) => b[1] - a[1]).map(x => x[0]); };
+function tagDays(tag, n) {
+  const t = todayIso(), has = d => ((getEntry(d) || {}).tags || []).includes(tag);
+  const first = Object.keys(state.entries).filter(has).sort()[0], out = [];
+  if (!first) return out;
+  for (let i = n - 1; i >= 0; i--) { const d = addDays(t, -i); if (d >= first && getEntry(d) && (d !== t || has(d))) out.push({ d, on: has(d) }); }
+  return out;
+}
+function tagLink(tag, k, lag, days) {
+  const w = [], wo = [], shift = k === 's' ? 1 : lag;
+  days.forEach(x => { const v = val(getEntry(shift ? addDays(x.d, shift) : x.d), k); if (v != null) (x.on ? w : wo).push(v); });
+  const o = { tag, k, lag, nw: w.length, no: wo.length, mw: mean(w), mo: mean(wo), r: null, z: 0 };
+  if (w.length < TAG_MIN || wo.length < TAG_MIN) return o;
+  const n = w.length + wo.length;
+  o.r = pearson([...w.map(() => 1), ...wo.map(() => 0)], ranks([...w, ...wo])) || 0;
+  o.z = Math.abs(o.r) * Math.sqrt(n - 1);
+  /* le sens affiché est celui des moyennes : si les rangs disent l'inverse, le lien n'est pas lisible */
+  if (o.r * (o.mw - o.mo) <= 0) o.z = 0;
+  return o;
+}
+const tagKs = lag => myInd().filter(k => k !== 'x' && !(lag && k === 's'));
+const tagLinks = (tag, lag, n) => { const days = tagDays(tag, n); return tagKs(lag).map(k => tagLink(tag, k, lag, days)); };
+/* Liens assez nets, tous repères confondus ; un seul (le plus net) par couple repère / indicateur */
+function tagRanked(n) {
+  const best = {};
+  tagsUsed(n).forEach(g => [0, 1].forEach(lag => tagLinks(g, lag, n).forEach(o => { const id = g + '|' + o.k; if (o.z >= 3 && (!best[id] || o.z > best[id].z)) best[id] = o; })));
+  return Object.values(best).sort((a, b) => b.z - a.z);
+}
+/* Repères souvent cochés les mêmes jours : leurs effets ne peuvent pas être séparés */
+function tagTwins(tag, n) {
+  return tagsUsed(n).filter(g => g !== tag).filter(g => {
+    const ds = tagDays(tag, n), other = new Map(tagDays(g, n).map(x => [x.d, x.on])), both = ds.filter(x => other.has(x.d));
+    const a = both.map(x => +x.on), b = both.map(x => +other.get(x.d));
+    if ([a, b].some(v => { const c = v.reduce((p, q) => p + q, 0); return c < TAG_MIN || v.length - c < TAG_MIN; })) return false;
+    return pearson(a, b) >= .5;
+  });
+}
+const tagWhen = o => o.k === 's' ? 'la nuit suivante' : o.lag ? 'le lendemain' : 'le jour même';
+const tagNum = (k, v) => k === 's' ? num(v) + ' h' : num(v);
+const tagWord = o => o.z >= 3 ? 'Lien net' : o.z >= 2 ? 'À confirmer' : 'Pas de différence claire';
+const autoMark = () => { const r = tagRanked(90)[0], u = tagsUsed(range); return r && u.includes(r.tag) ? r.tag : u[0] || ''; };
+const curMark = () => markTag === undefined ? autoMark() : tagsUsed(range).includes(markTag) ? markTag : '';
+function markBar(sel) {
+  const u = tagsUsed(range);
+  if (!u.length) return '';
+  return `<article class="card markbar"><h3 class="section-title">Repères sur les courbes</h3><div class="chips"><button type="button" class="chip" data-mark="" aria-pressed="${!sel}">Aucun</button>${u.map(g => `<button type="button" class="chip" data-mark="${esc(g)}" aria-pressed="${g === sel}">${esc(g)}</button>`).join('')}</div>
+    ${sel ? `<p class="hint mark-key"><i></i>Jours où « ${esc(sel)} » est coché</p>` : ''}</article>`;
+}
+function dumbRow(o) {
+  const [lo, hi] = o.k === 's' ? [4, 9] : [1, 5], x = v => ((v - lo) / (hi - lo) * 100).toFixed(1), ends = o.k === 's' ? ['4 h', '9 h'] : [IND[o.k].labels[0], IND[o.k].labels[4]];
+  const title = o.k === 's' ? 'Sommeil (nuit suivante)' : IND[o.k].title;
+  if (o.r == null) return `<li class="db"><div class="db-h"><b>${esc(title)}</b><span>Pas assez de jours</span></div></li>`;
+  const a = +x(o.mo), b = +x(o.mw);
+  return `<li class="db${o.z >= 3 ? ' on' : ''}"><div class="db-h"><b>${esc(title)}</b><span>${tagWord(o)}</span></div>
+    <div class="db-t" aria-hidden="true"><i class="ln" style="left:${Math.min(a, b)}%;width:${Math.abs(a - b).toFixed(1)}%"></i><i class="wo" style="left:${a}%"></i><i class="wi" style="left:${b}%"></i></div>
+    <div class="db-e" aria-hidden="true"><span>${esc(ends[0])}</span><span>${esc(ends[1])}</span></div>
+    <p class="db-v">Avec : <b>${tagNum(o.k, o.mw)}</b> (${o.nw} j) · Sans : <b>${tagNum(o.k, o.mo)}</b> (${o.no} j)</p></li>`;
+}
+function tagSection() {
+  const used = tagsUsed(90), intro = `<h3 class="section-title" style="margin:6px 0 -6px">Tes repères et tes ressentis</h3>`;
+  if (!used.length) return intro + `<article class="card"><p class="empty-note">Coche tes repères du jour (café, sport, traitement…) dans l’onglet Jour : tu verras ici ce qui change les jours avec et les jours sans.</p></article>`;
+  const ranked = tagRanked(90);
+  if (!used.includes(tagSel)) { tagSel = ranked[0] ? ranked[0].tag : used[0]; tagLag = ranked[0] ? ranked[0].lag : 0; }
+  const list = ranked.slice(0, 6).map(o => `<button type="button" class="corr-row tag-row" data-tg="${esc(o.tag)}" data-lag="${o.lag}" aria-pressed="${o.tag === tagSel && o.lag === tagLag}">
+      <span class="lk-chip" style="--c:var(--ink)"><b>${esc(o.tag)}</b><em>coché</em></span><span class="lk-q" aria-hidden="true">→</span><span class="lk-chip" style="${cs(o.k)}"><b>${esc(IND[o.k].title)}</b><em class="${o.mw > o.mo ? 'up' : 'down'}">${o.mw > o.mo ? '▲ plus haut' : '▼ plus bas'}</em><small>${tagWhen(o)}</small></span></button>`).join('');
+  const days = tagDays(tagSel, 90), on = days.filter(x => x.on).length, off = days.length - on, links = tagLinks(tagSel, tagLag, 90), enough = links.some(o => o.r != null), tw = tagTwins(tagSel, 90);
+  const med = /traitement|m[ée]dic/i.test(tagSel);
+  return intro + `
+    <article class="card corr"><h3 class="section-title">Ce qui change quand tu coches un repère</h3>
+      <p class="hint" style="margin:-4px 0 10px">Comparaison entre tes jours avec et tes jours sans, sur les 90 derniers jours. Touche un schéma pour le détail.</p>
+      <div class="corr-list">${list || '<p class="empty-note">Aucun lien net pour l’instant. Il faut des jours avec et des jours sans pour pouvoir comparer.</p>'}</div></article>
+    <article class="card corr"><h3 class="section-title">Avec ou sans : ${esc(tagSel)}</h3>
+      <div class="chips">${used.map(g => `<button type="button" class="chip" data-tg="${esc(g)}" aria-pressed="${g === tagSel}">${esc(g)}</button>`).join('')}</div>
+      <div class="range" role="group" aria-label="Moment observé" style="margin:12px 0">${['Le jour même', 'Le lendemain'].map((l, i) => `<button type="button" data-lagsel="${i}" aria-pressed="${tagLag === i}">${l}</button>`).join('')}</div>
+      ${enough ? `<div class="db-key"><span><i class="wi"></i>Jours avec</span><span><i class="wo"></i>Jours sans</span><span>Moyennes</span></div><ul class="dbs">${links.map(dumbRow).join('')}</ul>`
+        : `<p class="empty-note">${on} jour${on > 1 ? 's' : ''} avec, ${off} jour${off > 1 ? 's' : ''} sans : il en faut au moins ${TAG_MIN} de chaque, avec des réponses, pour comparer.</p>`}
+      ${tw.length ? `<p class="corr-text">Souvent coché les mêmes jours que <b>${tw.map(esc).join(', ')}</b> : difficile de savoir lequel compte.</p>` : ''}
+      <p class="hint">Un jour rempli sans ce repère compte comme un jour sans, à partir de la première fois où tu l’as coché. Un lien n’est pas une cause : par exemple, on peut prendre un café parce qu’on est déjà fatigué.${med ? ' <b>Ne change pas ton traitement à partir de ces chiffres : parles-en à ton médecin.</b>' : ''}</p></article>`;
+}
+
 /* Message de synthèse en langage simple, sans jugement : un constat tiré des 4 dimensions du bilan. */
 const SUBJ = {
   a: ['Ton anxiété', 'f'], r: ['Tes pensées en boucle', 'fp'], t: ['Les tensions de ton corps', 'fp'], d: ['La réalisation de tes tâches importantes', 'f'],
@@ -711,19 +799,24 @@ function renderTrends() {
   } else {
     html += `<p class="hint">Points pleins : le matin. Cercles : le soir. Trait épais : tes réponses point à point. Ligne fine : ta tendance sur la dernière semaine, qui lisse les hauts et les bas d’une seule journée.</p>`;
     html += insight() + weeklyCard() + monthCal() + garden();
+    const mk = curMark(); html += markBar(mk);
     myInd().forEach(k => {
       const pts = series(k, range);
       const cur = median(allPts(pts)), last = [...pts].reverse().find(p => p.v != null);
       html += `<article class="card chart-card" data-k="${k}" style="${cs(k)}"><div class="c-head"><h3>${IND[k].title}</h3><div class="c-avg">${last ? fmtHead(k, last.v) : '–'}</div></div><div class="delta">${cur == null ? 'Pas encore de réponse' : `Niveau habituel sur ${range} jours : <b>${esc(fmtAvg(k, cur))}</b>`}</div>
-        <div class="chart" data-k="${k}">${cur == null ? '<p class="empty-note">Pas encore de réponse sur cette période</p>' : chartSvg(k, pts)}</div>${bilanHtml(k, pts)}</article>`;
+        <div class="chart" data-k="${k}">${cur == null ? '<p class="empty-note">Pas encore de réponse sur cette période</p>' : chartSvg(k, pts, mk)}</div>${bilanHtml(k, pts)}</article>`;
     });
   }
-  if (total) html += corrSection();
+  if (total) html += tagSection() + corrSection();
   $('view-trends').innerHTML = html;
   document.querySelectorAll('#wk-why .chip').forEach(b => b.onclick = () => { bilanWhy = bilanWhy || []; const w = b.dataset.w, i = bilanWhy.indexOf(w); i < 0 ? bilanWhy.push(w) : bilanWhy.splice(i, 1); b.setAttribute('aria-pressed', i < 0); });
   const wkOk = $('wk-ok'); if (wkOk) wkOk.onclick = () => { state.bilans = state.bilans || {}; state.bilans[weekKey()] = { why: bilanWhy || [], note: ($('wk-note').value || '').trim().slice(0, 500) }; bilanWhy = null; save(); const y = window.scrollY; renderTrends(); window.scrollTo(0, y); };
   const wkEd = $('wk-edit'); if (wkEd) wkEd.onclick = () => { const b = state.bilans[weekKey()]; bilanWhy = b ? [...b.why] : []; delete state.bilans[weekKey()]; save(); renderTrends(); };
-  document.querySelectorAll('.corr-row, .mx-c[data-a]').forEach(b => b.onclick = () => { corrSel = [b.dataset.a, b.dataset.b]; const y = window.scrollY; renderTrends(); window.scrollTo(0, y); });
+  const keep = () => { const y = window.scrollY; renderTrends(); window.scrollTo(0, y); };
+  document.querySelectorAll('#view-trends [data-mark]').forEach(b => b.onclick = () => { markTag = b.dataset.mark; keep(); });
+  document.querySelectorAll('#view-trends [data-tg]').forEach(b => b.onclick = () => { tagSel = b.dataset.tg; if (b.dataset.lag) tagLag = +b.dataset.lag; keep(); });
+  document.querySelectorAll('#view-trends [data-lagsel]').forEach(b => b.onclick = () => { tagLag = +b.dataset.lagsel; keep(); });
+  document.querySelectorAll('.corr-row[data-a], .mx-c[data-a]').forEach(b => b.onclick = () => { corrSel = [b.dataset.a, b.dataset.b]; const y = window.scrollY; renderTrends(); window.scrollTo(0, y); });
   document.querySelectorAll('.cal button[data-d]').forEach(b => b.onclick = () => { cur = b.dataset.d; location.hash = '#today'; });
   document.querySelectorAll('.range button[data-r]').forEach(b => b.onclick = () => { range = +b.dataset.r; renderTrends(); });
   document.querySelectorAll('.chart').forEach(el => {
@@ -740,6 +833,7 @@ function renderTrends() {
       if (soir && p.mid && p.mid.length) t += `<br>Entre-temps : ${p.mid.map(v => esc(IND[k].labels[v - 1])).join(', ')}`;
       const sm = slotMeans(pts)[slot];
       if (sm != null) t += `<br>Tendance sur 7 j : ${fmtAvg(k, sm)}`;
+      if ((e.tags || []).length) t += `<br>Repères : ${e.tags.slice(0, 3).map(esc).join(', ')}${e.tags.length > 3 ? '…' : ''}`;
       tip.innerHTML = t; tip.hidden = false;
       tip.style.left = Math.max(60, Math.min(r.width - 60, X / CH.W * r.width)) + 'px'; tip.style.top = '4px';
     };
@@ -857,7 +951,7 @@ function reportHtml(n) {
   });
   const tagCount = {}; days.forEach(d => (state.entries[d].tags || []).forEach(g => tagCount[g] = (tagCount[g] || 0) + 1));
   const tags = Object.entries(tagCount).sort((a, b) => b[1] - a[1]).map(([g, c]) => `${esc(g)} (${c} j)`).join(', ');
-  const f = (k, v) => v == null ? '–' : fmtAvg(k, v);
+  const f = (k, v) => v == null ? '–' : fmtAvg(k, v), tl = tagRanked(n);
   return `<h1>Suivi du ${esc(fmtShort(from))} au ${esc(fmtShort(t))} (${n} jours)</h1>
     <p class="r-meta">Document généré le ${esc(new Date().toLocaleDateString('fr-FR', { dateStyle: 'long' }))} à partir des réponses saisies par la personne elle-même. ${days.length} jour${days.length > 1 ? 's' : ''} renseigné${days.length > 1 ? 's' : ''} sur ${n}.</p>
     <h2>Synthèse</h2>
@@ -866,6 +960,7 @@ function reportHtml(n) {
     </tbody></table>
     <p class="r-note">Échelles de 1 à 5 (sommeil en heures). *Écart avec les ${n} jours précédents. Courbes : points pleins = matin, cercles = soir, trait épais = réponses point à point (petits points pleins : relevés intermédiaires de la journée), ligne fine = tendance sur la dernière semaine (matin et soir comptés séparément).</p>
     ${tags ? `<p><b>Repères les plus notés :</b> ${tags}.</p>` : ''}
+    ${tl.length ? `<h2>Repères et ressentis</h2><table><thead><tr><th>Repère</th><th>Suivi</th><th>Moment</th><th>Moyenne jours avec</th><th>Moyenne jours sans</th></tr></thead><tbody>${tl.slice(0, 10).map(o => `<tr><td>${esc(o.tag)}</td><td>${esc(IND[o.k].title)}</td><td>${tagWhen(o)}</td><td>${tagNum(o.k, o.mw)} (${o.nw} j)</td><td>${tagNum(o.k, o.mo)} (${o.no} j)</td></tr>`).join('')}</tbody></table><p class="r-note">Seuls les écarts les plus nets sont listés. Association observée, pas un lien de cause à effet ; un repère non coché peut aussi être un oubli.</p>` : ''}
     <h2>Courbes</h2><div class="r-charts">${rows.map(r => r.nb ? `<figure class="chart" style="--c:var(${IND[r.k].c})"><figcaption>${esc(IND[r.k].title)}</figcaption>${chartSvg(r.k, r.pts).replace(/<div class="tip".*$/, '')}</figure>` : '').join('')}</div>
     <h2>Journal jour par jour</h2>
     <table class="r-log"><thead><tr><th>Date</th><th>Réponses</th><th>Repères et notes</th></tr></thead><tbody>

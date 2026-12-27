@@ -384,3 +384,29 @@ body.locked > *:not(#lockscreen) { display: none !important; }
 .log-rels b { min-width: 52px; }
 .log-rels span { display: inline-flex; align-items: center; gap: 5px; }
 .log-rels span::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+
+/* Repères : bandes sur les courbes, comparaison jours avec / jours sans */
+.chart .mark { fill: var(--ink); opacity: .09; }
+.chart .mark-t { fill: var(--ink); opacity: .75; }
+.mark-key { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.mark-key i { width: 18px; height: 16px; flex: none; background: color-mix(in srgb, var(--ink) 14%, #fff); border-bottom: 4px solid color-mix(in srgb, var(--ink) 75%, #fff); border-radius: 3px; }
+.lk-chip small { font-size: .72rem; color: color-mix(in srgb, var(--ink) 70%, transparent); }
+.db-key { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: .8rem; margin-bottom: 8px; }
+.db-key span { display: inline-flex; align-items: center; gap: 6px; }
+.db-key i { width: 14px; height: 14px; border-radius: 50%; }
+.wi { background: var(--slp); border: 2px solid #fff; }
+.wo { background: #fff; border: 3px solid var(--muted); }
+.dbs { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.db { background: rgba(255,255,255,.65); border: 2px solid transparent; border-radius: 14px; padding: 10px 14px; }
+.db.on { background: #fff; border-color: var(--slp); }
+.db-h { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: .88rem; }
+.db-h span { font-size: .78rem; text-align: right; color: color-mix(in srgb, var(--ink) 70%, transparent); }
+.db.on .db-h span { color: var(--ink); font-weight: 700; }
+.db-t { position: relative; height: 18px; margin: 8px 9px 2px; }
+.db-t::before { content: ''; position: absolute; left: 0; right: 0; top: 8px; height: 2px; background: color-mix(in srgb, var(--ink) 14%, #fff); }
+.db-t i { position: absolute; }
+.db-t .ln { top: 7px; height: 4px; background: var(--slp); opacity: .5; }
+.db-t .wi, .db-t .wo { width: 18px; height: 18px; border-radius: 50%; transform: translateX(-50%); }
+.db-t .wi { width: 14px; height: 14px; top: 2px; box-sizing: content-box; margin-top: -2px; }
+.db-e { display: flex; justify-content: space-between; font-size: .72rem; color: color-mix(in srgb, var(--ink) 70%, transparent); }
+.db-v { margin: 4px 0 0; font-size: .82rem; font-variant-numeric: tabular-nums; }
