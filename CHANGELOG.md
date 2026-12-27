@@ -1,3 +1,9 @@
+## [4.15.0](https://github.com/niafrond/niafrond.github.io/compare/v4.14.0...v4.15.0) (2026-12-27)
+
+### Features
+
+* **allege-videos:** ajouter une application Android de compression de vidéos ([#829](https://github.com/niafrond/niafrond.github.io/issues/829)) ([dffe446](https://github.com/niafrond/niafrond.github.io/commit/dffe446bb7ebade34940ad4eb91aea5af13e1cf3))
+
 ## [4.14.0](https://github.com/niafrond/niafrond.github.io/compare/v4.13.0...v4.14.0) (2026-12-27)
 
 ### Features
