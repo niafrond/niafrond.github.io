@@ -2,10 +2,10 @@
 // It mirrors root /version.js so that the times-up SW module can import it.
 export const SITE_SEMVER = {
   major: 4,
-  minor: 13,
+  minor: 14,
   patch: 0,
   prerelease: '',
-  buildDate: '2026-12-26T13:34:28.825Z',
+  buildDate: '2026-12-27T12:09:56.079Z',
 };
 
 export function getVersion() {

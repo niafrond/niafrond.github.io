@@ -1,3 +1,9 @@
+## [4.14.0](https://github.com/niafrond/niafrond.github.io/compare/v4.13.0...v4.14.0) (2026-12-27)
+
+### Features
+
+* **mood-track:** comparer les jours avec et sans chaque repère coché ([74e4964](https://github.com/niafrond/niafrond.github.io/commit/74e49648a9c67a695cf86b03cb8913a563fa8856))
+
 ## [4.13.0](https://github.com/niafrond/niafrond.github.io/compare/v4.12.0...v4.13.0) (2026-12-26)
 
 ### Features
