@@ -1,0 +1,8 @@
+{
+  "appId": "io.github.niafrond.allegevideos",
+  "appName": "Allège vidéos",
+  "webDir": "../allege-videos",
+  "server": {
+    "androidScheme": "https"
+  }
+}

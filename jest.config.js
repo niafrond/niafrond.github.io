@@ -152,5 +152,12 @@ export default {
       testMatch: ['<rootDir>/allege-photos/tests/unit/**/*.test.js'],
       transform: {},
     },
+    // ── Allège vidéos : débit, définition, risque de perte (node, pas de DOM) ─
+    {
+      displayName: 'allege-videos-node',
+      testEnvironment: 'node',
+      testMatch: ['<rootDir>/allege-videos/tests/unit/**/*.test.js'],
+      transform: {},
+    },
   ],
 };

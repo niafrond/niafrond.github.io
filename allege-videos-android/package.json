@@ -1,0 +1,13 @@
+{
+  "name": "allege-videos-android",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Application Android d'Allège vidéos (Capacitor)",
+  "dependencies": {
+    "@capacitor/android": "^8.3.1",
+    "@capacitor/core": "^8.3.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.3.1"
+  }
+}

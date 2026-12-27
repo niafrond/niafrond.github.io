@@ -49,6 +49,8 @@ jobs:
               - 'match3-quest/**'
             houyi:
               - 'houyi/**'
+            allege-videos:
+              - 'allege-videos/**'
             shared:
               - 'jest.config.js'
               - 'package.json'
@@ -83,6 +85,7 @@ jobs:
           FILTER_REVEIL_XTREM: ${{ steps.filter.outputs.reveil-xtrem }}
           FILTER_MATCH3_QUEST: ${{ steps.filter.outputs.match3-quest }}
           FILTER_HOUYI: ${{ steps.filter.outputs.houyi }}
+          FILTER_ALLEGE_VIDEOS: ${{ steps.filter.outputs.allege-videos }}
           FILTER_SHARED: ${{ steps.filter.outputs.shared }}
         run: |
           if [ "$FILTER_SHARED" = "true" ]; then
@@ -105,6 +108,7 @@ jobs:
           [ "$FILTER_REVEIL_XTREM" = "true" ] && PROJECTS+=(reveil-xtrem-node)
           [ "$FILTER_MATCH3_QUEST" = "true" ] && PROJECTS+=(match3-quest-node)
           [ "$FILTER_HOUYI" = "true" ] && PROJECTS+=(houyi-node)
+          [ "$FILTER_ALLEGE_VIDEOS" = "true" ] && PROJECTS+=(allege-videos-node)
 
           # blind-test/, mix-blind-test/ et theme-party/ importent directement des
           # modules de dj-mix/lib (config downloader, trackStore, audioSourceManager...) :
