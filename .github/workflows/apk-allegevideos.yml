@@ -1,0 +1,131 @@
+name: Build Allège vidéos APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['**']
+    paths:
+      - 'allege-videos/**'
+      - 'allege-videos-android/**'
+      - '.github/workflows/apk-allegevideos.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    name: Build Allège vidéos APK
+    runs-on: ubuntu-latest
+
+    env:
+      PROJECT: allege-videos-android/android
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          cmdline-tools-version: 12266719
+          packages: 'platform-tools'
+
+      - name: Install SDK components
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Install ImageMagick and ffmpeg
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends imagemagick ffmpeg
+
+      - name: Generate Android project
+        run: allege-videos-android/prepare.sh
+
+      - name: Create test video
+        run: |
+          mkdir -p "$PROJECT/app/src/androidTest/assets"
+          ffmpeg -v error -f lavfi -i testsrc2=s=1280x720:r=30:d=6 -f lavfi -i sine=440:d=6 \
+            -c:v libx264 -pix_fmt yuv420p -b:v 8M -minrate 8M -maxrate 8M -bufsize 8M -c:a aac \
+            -metadata creation_time=2024-06-12T10:15:30Z "$PROJECT/app/src/androidTest/assets/sample.mp4"
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # Compresse une vraie vidéo dans l'émulateur : une appli qui ne compresse plus n'est jamais publiée.
+      - name: Compress a real video on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          working-directory: allege-videos-android/android
+          script: ./gradlew :app:connectedDebugAndroidTest --no-daemon
+
+      - name: Upload test report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: allege-videos-test-report
+          path: |
+            allege-videos-android/android/app/build/reports/androidTests
+            allege-videos-android/android/app/build/outputs/androidTest-results
+          if-no-files-found: ignore
+
+      - name: Build release APK
+        working-directory: allege-videos-android/android
+        run: ./gradlew assembleRelease --no-daemon
+
+      # Même clé que Flash Guess (secrets KEYSTORE_BASE64 / KEYSTORE_PASSWORD) : signature stable,
+      # donc chaque nouvel APK s'installe par-dessus le précédent.
+      - name: Sign APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          KS="$RUNNER_TEMP/app.keystore"
+          echo "$KEYSTORE_BASE64" | base64 -d > "$KS"
+          "$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner" sign \
+            --ks "$KS" --ks-key-alias flash-guess --ks-pass env:KEYSTORE_PASS --key-pass env:KEYSTORE_PASS \
+            --out allege-videos.apk "$PROJECT/app/build/outputs/apk/release/app-release-unsigned.apk"
+          rm "$KS"
+          "$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner" verify --print-certs allege-videos.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: allege-videos-apk
+          path: allege-videos.apk
+          retention-days: 30
+
+      # Release « roulante » (tag fixe, prerelease donc jamais « latest »), comme les autres applis Android.
+      - name: Publish APK to rolling release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="apk-allege-videos"
+          VERSION=$(sed -nE 's/.*versionName "([^"]+)".*/\1/p' "$PROJECT/app/build.gradle")
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "Allège vidéos APK $VERSION" --notes "$VERSION"
+          else
+            gh release create "$TAG" --target "$GITHUB_SHA" --prerelease --latest=false \
+              --title "Allège vidéos APK $VERSION" --notes "$VERSION"
+          fi
+          gh release upload "$TAG" allege-videos.apk --clobber

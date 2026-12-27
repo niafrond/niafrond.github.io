@@ -20,6 +20,7 @@ Collection de mini-applications web en HTML/CSS/JavaScript, accessibles sur [nia
 | 📝 [Générateur de recette](generateur-recette.html) | Extraction et formatage de recettes depuis texte ou URL |
 | 🎤 [Karaoke Playlist](karaoke-playlist/) | App deux écrans (vidéo plein écran + contrôle style Karafun) pour piloter une soirée karaoké via YouTube |
 | ⏰ [Réveil Xtrem](reveil-xtrem/) | Réveil façon Alarm Clock Xtreme — alarmes nommées et répétables, snooze, "passer la prochaine", calcul aléatoire (facile/moyen/difficile) obligatoire pour désactiver. APK Android via `reveil-xtrem-android/` |
+| 🎞️ [Allège vidéos](allege-videos/) | Compresse des vidéos sur le téléphone : choix des fichiers, taux réglable, avertissement en cas de forte perte de qualité. APK Android via `allege-videos-android/` |
 
 ## Notes
 
