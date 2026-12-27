@@ -1,6 +1,7 @@
 package io.github.niafrond.allegevideos;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -45,6 +46,7 @@ public class CompressTest {
             assertEquals(6, info.getDouble("duration"), 0.3);
             assertTrue(info.getLong("audioBps") > 0);
             assertEquals(DATE, info.getLong("date"));
+            assertFalse(info.getBoolean("already"));
 
             Job job = new Job("1", "sample.mp4", Uri.fromFile(source), size, DATE, info.getDouble("duration"),
                     480, 800_000, 700_000);
@@ -67,7 +69,12 @@ public class CompressTest {
             assertEquals(6000, Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)), 300);
             assertEquals(DATE, VideoCompressorPlugin.parseDate(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DATE)));
             r.release();
+
+            // Déjà allégées : la copie et son original, jusqu'à ce que la copie soit supprimée
+            assertTrue(VideoCompressorPlugin.describe(app, job.out).getBoolean("already"));
+            assertTrue(VideoCompressorPlugin.describe(app, Uri.fromFile(source)).getBoolean("already"));
             app.getContentResolver().delete(job.out, null, null);
+            assertFalse(VideoCompressorPlugin.describe(app, Uri.fromFile(source)).getBoolean("already"));
         }
     }
 }
