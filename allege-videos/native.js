@@ -11,6 +11,7 @@ function demoEngine() {
     { name: 'Plage au coucher du soleil.mp4', size: 412 * M, duration: 194, width: 1920, height: 1080, fps: 30, codec: 'video/avc', hue: 20 },
     { name: 'Spectacle école.mp4', size: 903 * M, duration: 425, width: 1080, height: 1920, fps: 30, codec: 'video/avc', hue: 330 },
     { name: 'Vidéo reçue par message.mp4', size: 19 * M, duration: 104, width: 1280, height: 720, fps: 30, codec: 'video/avc', hue: 190 },
+    { name: 'Randonnée_allegee.mp4', size: 96 * M, duration: 187, width: 1920, height: 1080, fps: 30, codec: 'video/hevc', hue: 140, already: true },
   ];
   const thumb = h => 'data:image/svg+xml,' + encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect width="96" height="96" fill="hsl(${h} 70% 72%)"/><circle cx="66" cy="32" r="13" fill="#fff" opacity=".85"/><path d="M0 96V70l28-24 22 20 16-12 30 26v16z" fill="hsl(${h} 55% 42%)"/></svg>`);

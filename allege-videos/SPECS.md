@@ -11,3 +11,4 @@ Application Android qui compresse des vidéos sur le téléphone. Rien n'est env
   - **Originaux** : jamais modifiés ni supprimés. Copies dans `Movies/Allège vidéos`, suffixe `_allegee.mp4`. Une copie qui ne serait pas plus légère n'est pas enregistrée.
   - **Navigateur** : démonstration avec des vidéos fictives et lien vers l'APK (`native.js`).
   - **Tests** : `tests/unit/core.test.js`.
+- 2026-12-27 (vidéos déjà allégées) : elles sont ignorées au moment du choix, avec un message et un bouton « Ajouter quand même ». Le sélecteur d'Android ne peut pas les masquer lui-même.

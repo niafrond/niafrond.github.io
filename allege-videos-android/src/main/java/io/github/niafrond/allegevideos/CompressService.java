@@ -317,6 +317,7 @@ public class CompressService extends Service {
                 job.out = out;
                 job.outSize = size;
                 job.progress = 100;
+                History.add(this, job);
                 update(job, Job.DONE);
                 next();
             });
@@ -326,7 +327,7 @@ public class CompressService extends Service {
     private Uri publish(File file, Job job) throws IOException {
         ContentResolver resolver = getContentResolver();
         ContentValues values = new ContentValues();
-        values.put(MediaStore.Video.Media.DISPLAY_NAME, job.name.replaceFirst("\\.[^.]{1,5}$", "") + "_allegee.mp4");
+        values.put(MediaStore.Video.Media.DISPLAY_NAME, job.name.replaceFirst("\\.[^.]{1,5}$", "") + History.SUFFIX + ".mp4");
         values.put(MediaStore.Video.Media.MIME_TYPE, MimeTypes.VIDEO_MP4);
         values.put(MediaStore.Video.Media.RELATIVE_PATH, FOLDER);
         if (job.date > 0) values.put(MediaStore.Video.Media.DATE_TAKEN, job.date);

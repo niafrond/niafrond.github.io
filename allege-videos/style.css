@@ -74,7 +74,8 @@ dialog{border:0;border-radius:26px;padding:24px;width:min(400px,calc(100vw - 32p
 dialog::backdrop{background:#16132b99}
 dialog h2{font-size:20px;font-weight:600}dialog p{color:var(--soft);margin:8px 0 18px}
 dialog button+button{margin-top:10px}.plain{display:block;width:100%;min-height:44px;color:var(--soft)}
-#toast{position:fixed;left:20px;right:20px;bottom:calc(100px + var(--bot));max-width:440px;margin:auto;background:var(--ink);color:#fff;border-radius:16px;padding:14px 18px;font-size:14px}
+#toast{position:fixed;left:20px;right:20px;bottom:calc(100px + var(--bot));max-width:440px;margin:auto;background:var(--ink);color:#fff;border-radius:16px;padding:14px 18px;font-size:14px;display:flex;align-items:center;gap:12px}
+#toast span{flex:1}#toast button{flex:none;min-height:44px;font-size:14px;color:#c9bcff}
 #demo{max-width:480px;margin:auto;padding:12px 24px calc(110px + var(--bot));font-size:13px;color:var(--soft);text-align:center}
 [data-view=home]~#demo{padding-bottom:24px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}

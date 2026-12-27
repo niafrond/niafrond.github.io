@@ -12,7 +12,7 @@ const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
 const LEVELS = ['Qualité préservée', 'Légère perte', 'Forte perte'];
 const DEF_LABELS = { auto: 'Auto', orig: 'Originale', 1080: '1080p', 720: '720p' };
 
-let videos = [], jobs = [], thumbs = {};
+let videos = [], jobs = [], thumbs = {}, already = [];
 let def = 'auto', touched = false, hevc = true;
 let startedAt = 0, finished = false;
 
@@ -21,11 +21,16 @@ const reduction = () => Number($('slider').value);
 const planOf = v => plan(v, reduction(), def, hevc);
 
 let toastTimer;
-function toast(text) {
-  $('toast').textContent = text;
+function toast(text, label, action) {
+  $('toast').replaceChildren(el('span', '', text));
+  if (action) {
+    const b = el('button', '', label);
+    b.onclick = () => { $('toast').hidden = true; action(); };
+    $('toast').append(b);
+  }
   $('toast').hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { $('toast').hidden = true; }, 4500);
+  toastTimer = setTimeout(() => { $('toast').hidden = true; }, action ? 9000 : 4500);
 }
 
 function thumbEl(id) {
@@ -85,9 +90,14 @@ function renderEdit() {
 
 async function pick() {
   $('pick').disabled = $('add').disabled = true;
+  already = [];
   try {
     const { failed } = await engine.pick();
-    if (failed) toast(`${plural(failed, 'fichier illisible ignoré', 'fichiers illisibles ignorés')}.`);
+    const notes = [];
+    if (already.length) notes.push(plural(already.length, 'vidéo déjà allégée ignorée', 'vidéos déjà allégées ignorées') + '.');
+    if (failed) notes.push(plural(failed, 'fichier illisible ignoré', 'fichiers illisibles ignorés') + '.');
+    const list = already;
+    if (notes.length) toast(notes.join(' '), 'Ajouter quand même', list.length ? () => list.forEach(addVideo) : null);
   } catch (e) {
     toast(e.message || 'Impossible d’ouvrir le sélecteur.');
   } finally {
@@ -203,12 +213,16 @@ async function sync() {
   return true;
 }
 
-engine.addListener('video', v => {
+function addVideo(v) {
   if (videos.some(o => o.uri === v.uri)) return;
   if (v.thumb) thumbs[v.id] = v.thumb;
   videos.push(v);
   if ($('app').dataset.view !== 'edit') show('edit');
   renderEdit();
+}
+engine.addListener('video', v => {
+  if (!v.already) addVideo(v);
+  else if (!videos.some(o => o.uri === v.uri)) already.push(v);
 });
 engine.addListener('job', j => {
   const cur = jobs.find(o => o.id === j.id);

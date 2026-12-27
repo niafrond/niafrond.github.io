@@ -230,6 +230,7 @@ public class VideoCompressorPlugin extends Plugin implements CompressService.Lis
         o.put("fps", fps);
         o.put("codec", codec);
         o.put("audioBps", audioBps);
+        o.put("already", History.contains(context, name, size, duration));
         if (thumb != null) {
             ByteArrayOutputStream jpeg = new ByteArrayOutputStream();
             thumb.compress(Bitmap.CompressFormat.JPEG, 75, jpeg);
